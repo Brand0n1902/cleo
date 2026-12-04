@@ -1,0 +1,97 @@
+<section class="rounded-xl border border-border p-4 md:p-6" aria-labelledby="upload-title">
+  <h2 class="text-lg font-semibold" id="upload-title">Subir APIs</h2>
+  <p class="mt-1 text-sm text-text-muted">
+    Sube el JSON con las APIs de tu empresa. Se reemplazan solo las herramientas que incluyas; si
+    alguna tiene errores, no se guarda nada.
+  </p>
+
+  <div class="mt-4 flex gap-1" role="tablist" aria-label="Cómo subir el JSON">
+    <button
+      class="h-11 rounded-[10px] px-3 text-sm font-medium"
+      [class]="mode() === 'file' ? 'bg-accent-soft text-on-accent-soft' : 'text-text-muted'"
+      type="button"
+      role="tab"
+      [attr.aria-selected]="mode() === 'file'"
+      (click)="mode.set('file')"
+    >
+      Subir archivo
+    </button>
+    <button
+      class="h-11 rounded-[10px] px-3 text-sm font-medium"
+      [class]="mode() === 'paste' ? 'bg-accent-soft text-on-accent-soft' : 'text-text-muted'"
+      type="button"
+      role="tab"
+      [attr.aria-selected]="mode() === 'paste'"
+      (click)="mode.set('paste')"
+    >
+      Pegar JSON
+    </button>
+  </div>
+
+  <form class="mt-4 space-y-4" (ngSubmit)="submit()" novalidate>
+    @if (mode() === 'file') {
+      <label
+        class="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-strong p-4 text-center text-sm text-text-muted hover:bg-surface"
+      >
+        <cleo-icon name="upload" />
+        <span>{{ fileName() ?? 'Elige un archivo .json' }}</span>
+        <input
+          class="sr-only"
+          type="file"
+          accept=".json,application/json"
+          (change)="readFile($event)"
+        />
+      </label>
+    } @else {
+      <label class="block">
+        <span class="text-sm font-medium">JSON</span>
+        <textarea
+          class="mt-1.5 block min-h-48 w-full rounded-[10px] border border-border-strong bg-bg px-3 py-2 font-mono text-sm text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+          name="json"
+          spellcheck="false"
+          placeholder='{"apis": [ … ]}'
+          [ngModel]="text()"
+          (ngModelChange)="text.set($event)"
+        ></textarea>
+      </label>
+    }
+
+    <button
+      class="flex h-11 items-center justify-center rounded-[10px] bg-primary px-5 font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
+      type="submit"
+      [disabled]="busy() || !text().trim()"
+    >
+      {{ busy() ? 'Validando…' : 'Validar y guardar' }}
+    </button>
+  </form>
+
+  <div class="mt-4" aria-live="polite">
+    @if (saved(); as tools) {
+      <p class="text-sm text-success" role="status">APIs guardadas: {{ tools.join(', ') }}.</p>
+    }
+    @if (problem(); as p) {
+      <div class="rounded-[10px] bg-surface p-4" role="alert">
+        <p class="text-sm font-medium text-danger">{{ p.detail }}</p>
+        @if (p.errors.length) {
+          <ul class="mt-3 space-y-3 text-sm">
+            @for (item of p.errors; track item.index) {
+              <li>
+                <p class="font-medium">
+                  API n.º {{ item.index + 1 }}
+                  @if (item.tool) {
+                    <span class="font-mono"> ({{ item.tool }})</span>
+                  }
+                </p>
+                <ul class="mt-1 list-disc space-y-1 pl-5 text-text-muted">
+                  @for (message of item.messages; track message) {
+                    <li>{{ message }}</li>
+                  }
+                </ul>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+  </div>
+</section>

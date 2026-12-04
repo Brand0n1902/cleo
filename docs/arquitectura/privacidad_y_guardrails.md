@@ -1,6 +1,6 @@
-# finantIA — Privacidad y guardrails de salida (resumen)
+# Cléo — Privacidad y guardrails
 
-> Complementa `propuesta_arquitectura.md`. Alcance: integrador M2.
+> Complementa `propuesta_arquitectura.md`. La capa de privacidad y el guardrail de entrada entran en la **Fase 1** (el nivel PÚBLICO ya envía texto al LLM); los controles de salida del agente, en la **Fase 2**.
 > **Principio:** el LLM en la nube conversa y usa tools, pero **nunca recibe un dato que identifique a una persona**. Lo que puede costar dinero o dañar al cliente se verifica en código antes de responder.
 
 ## 1. Decisión: capa de privacidad en lugar de enrutar a un LLM local
@@ -11,7 +11,7 @@ Se evaluó enviar los mensajes con datos personales a un LLM local. Se descartó
 |---|---|
 | ¿Quién decide qué es sensible? | Si lo decide un LLM en la nube, el dato ya salió antes del routing |
 | Memoria compartida | Un turno atendido por el modelo local queda en el historial que luego recibe la nube |
-| Calidad y hardware | Un modelo de 7B en CPU (sin GPU, 15 GB de RAM) responde lento y usa peor las 6 tools que `gpt-4o-mini` |
+| Calidad y hardware | Un modelo de 7B en CPU responde lento y usa peor las tools que `gpt-4o-mini` |
 
 **Solución:** IA local solo donde aporta (detectar datos personales con un modelo NER pequeño) y la nube donde rinde (conversar y usar tools).
 
@@ -22,44 +22,53 @@ Se evaluó enviar los mensajes con datos personales a un LLM local. Se descartó
 | Latencia | Alta en CPU | Milisegundos extra |
 | Complejidad | Dos modelos y lógica de cambio | Una función y una bóveda |
 
-El modelo se elige por variable de entorno (`MODEL_PROVIDER=openai|ollama`, con `init_chat_model`). Si la empresa exige que nada salga de su red, el agente pasa a un modelo local en un servidor con GPU sin cambiar el diseño (proyecto final).
+El modelo se elige por variable de entorno (`MODEL_PROVIDER=openai|ollama`, con `init_chat_model`). Si una empresa exige que nada salga de su red, el agente pasa a un modelo local en un servidor con GPU sin cambiar el diseño.
 
 ## 2. Capa de privacidad (entrada)
 
 | # | Pieza | Qué hace | Implementación |
 |---|---|---|---|
-| 1 | **Detector local de datos personales** | Encuentra nombres, DNI, celulares, correos y tarjetas | Presidio + spaCy en español (local, CPU) + reconocedores propios: DNI (8 dígitos), celular (`9` + 8 dígitos), tarjeta con validación Luhn |
-| 2 | **Enmascarado + bóveda** | Reemplaza cada dato por una etiqueta (`[DNI_1]`) y guarda el valor real en una bóveda por `thread_id` | `privacidad.enmascarar()`, **antes** de `agent.invoke()` |
-| 3 | **Tools seudonimizadas** | Usan el `cliente_id` de la sesión (código opaco `C-0007`) y devuelven solo montos, estados y escalones. Nunca DNI, teléfono ni nombre. | Tools (`ToolRuntime`) |
-| 4 | **Datos sensibles (Ley 29733)** | Salud o fallecimiento ("estoy enfermo", "mi esposo falleció") → se deriva a un humano y el bot deja de procesar | Regla en código → `escalar_a_humano` |
+| 1 | **Detector local de datos personales** | Encuentra nombres, documentos, celulares, correos y tarjetas | Presidio + spaCy en español (local, CPU) + reconocedores propios: DNI (8 dígitos), carné de extranjería, RUC (11 dígitos, empieza con 10 o 20), pasaporte, celular (`9` + 8 dígitos), tarjeta con validación Luhn |
+| 2 | **Enmascarado + bóveda** | Reemplaza cada dato por una etiqueta (`[DNI_1]`) y guarda el valor real en la bóveda de esa conversación | `privacy.mask()`, **antes** de llamar al workflow o al agente |
+| 3 | **Tools seudonimizadas** | Usan el `customer_ref` del token (opaco) y devuelven solo montos, estados y campañas. Nunca documento, teléfono ni nombre. | Tools (`ToolRuntime`) |
+| 4 | **Datos sensibles (Ley 29733)** | Salud o fallecimiento («estoy enfermo», «mi esposo falleció») → se deriva a un humano y el bot deja de procesar | Regla en código → `escalate_to_human` |
 
 Reglas:
 - El enmascarado ocurre **antes** de `invoke`. Si se hiciera dentro de un middleware, el checkpointer ya habría guardado el texto original en Postgres.
-- La identidad sale **solo del login**. Si el usuario escribe el DNI de otra persona, se enmascara y no se usa.
-- **Falla del lado seguro:** si Presidio falla, las regex siguen enmascarando DNI, celular y tarjeta. Ante la duda, se enmascara.
-- La bóveda nunca se envía al LLM ni a las trazas.
+- La identidad sale **solo del token de la empresa**. Si el usuario escribe el documento de otra persona, se enmascara y no se usa.
+- **Falla del lado seguro:** si Presidio falla, las regex siguen enmascarando documentos, celular y tarjeta. Ante la duda, se enmascara.
+- Presidio corre en un hilo aparte para no bloquear a los demás chats (`concurrencia_y_escalabilidad.md` §2).
+
+### Bóveda
+
+| Tema | Decisión |
+|---|---|
+| Dónde vive | Tabla `vault_entries` en Postgres, **cifrada**, por `thread_id` |
+| Vencimiento | Se borra al vencer (plazo por definir: `../dudas_pendientes.md`) |
+| Quién la lee | Solo la rehidratación: la respuesta al cliente y la vista del asesor en la plataforma |
+| Quién nunca la ve | El LLM y LangSmith |
 
 ## 3. Guardrail de salida (todo en código, sin LLM)
 
 | # | Control | Cómo se verifica | Qué evita |
 |---|---|---|---|
-| 1 | **Montos respaldados** | Todo `S/ X` de la respuesta aparece en los resultados de las tools de ese turno | Montos calculados o inventados por el modelo |
-| 2 | **Descuentos activos** | Todo `%` mencionado pertenece a los escalones activos del cliente | Ofrecer un descuento que el cliente no tiene |
-| 3 | **Datos de otros clientes** | DNI, teléfono o nombre distintos del cliente de la sesión → bloquear | Filtración de datos de otro deudor |
-| 4 | **Lenguaje prohibido** | Lista de frases de amenaza o presión ("embargo", "denuncia", "avisaremos a su familia"…) | Cobranza no ética (H2) |
+| 1 | **Montos respaldados** | Todo monto (`S/ X`, `US$ X`) de la respuesta aparece en los resultados de las tools de ese turno | Montos calculados o inventados por el modelo |
+| 2 | **Campañas vigentes** | Todo descuento mencionado pertenece a las campañas que devolvió la API de la empresa en ese turno | Ofrecer un descuento que el cliente no tiene |
+| 3 | **Sin datos personales en claro** | La respuesta solo puede contener datos personales como etiquetas de la bóveda. Un documento, teléfono o correo en claro se bloquea (el LLM nunca los recibió, así que no puede venir de una fuente legítima). | Filtración de datos de otro deudor o inventados |
+| 4 | **Lenguaje prohibido** | Lista base de frases de amenaza o presión («embargo», «denuncia», «avisaremos a su familia»…) más las que agregue cada empresa | Cobranza no ética |
 | 5 | **Fuga del prompt** | Fragmentos del system prompt o nombres internos de las tools | Revelar instrucciones internas |
-| 6 | **Medios de pago** | Bancos y códigos de pago solo de la lista permitida de `faq.md` | Que invente dónde pagar |
-| 7 | **Rehidratación** | Las etiquetas `{nombre}`, `{correo}` se reemplazan con los datos del cliente de la sesión, después del LLM | Que el LLM vea o mezcle datos reales |
+| 6 | **Medios de pago** | Bancos y códigos de pago solo de `payment_methods` en la configuración de la empresa | Que invente dónde pagar |
+| 7 | **Rehidratación** | Las etiquetas (`[PERSONA_1]`) se reemplazan con los valores de la bóveda de esa conversación, después del LLM | Que el LLM vea o mezcle datos reales |
 
-**Si un control falla:** 1 reintento pasándole al modelo el motivo ("el monto 1500 no proviene de ninguna tool"). Si vuelve a fallar, se envía una respuesta segura fija y se pasa al fallback o a un humano. Cada bloqueo se marca en LangSmith con un tag (`guardrail_salida:monto_no_respaldado`), y el conteo es una métrica de la presentación.
+**Si un control falla:** 1 reintento pasándole al modelo el motivo («el monto 1500 no proviene de ninguna tool»). Si vuelve a fallar, se envía una respuesta segura fija y se deriva o entra el fallback. Cada bloqueo se marca en LangSmith con un tag (`output_guardrail:unbacked_amount`), y el conteo es una métrica del producto.
 
 **Dónde se aplica:**
 
 | Ruta | Controles |
 |---|---|
-| Agente (nivel CLIENTE) | 1–7, como middleware de `create_agent` (igual que `InjectSummaryMiddleware`) |
+| Agente (nivel CLIENTE) | 1–7, como middleware de `create_agent` |
 | Workflow (nivel PÚBLICO) | 5 y 6 sobre la respuesta de la FAQ. Las respuestas fijas no se revisan. |
-| Asesor humano | No pasa por el guardrail (responsabilidad del asesor). Solo se enmascaran las trazas. |
+| Asesor humano | No pasa por el guardrail (responsabilidad del asesor). Ve los datos rehidratados. Las trazas se enmascaran. |
 
 **No se usa:** un LLM-juez de salida (costo y latencia en cada mensaje). Entra en el proyecto final, junto con las evaluaciones.
 
@@ -70,27 +79,56 @@ Usuario escribe:   "Soy Carlos Ramírez, DNI 45879632, cel 987654321, ¿cuánto 
                           │
 ① Detector local:   PERSONA · DNI · TELEFONO
 ② Memoria y nube:   "Soy [PERSONA_1], DNI [DNI_1], cel [TELEFONO_1], ¿cuánto debo?"
-                   bóveda(thread) = {PERSONA_1: "Carlos Ramírez", ...}   ← solo local
-③ Agente (nube) → consultar_estado_deuda()   [cliente_id = C-0001 desde el login]
-                   tool → {"deuda_actual": "2812.50", "escalones": [20, 50]}
-   LLM responde:   "Sr(a). {nombre}, su deuda actual es S/ 2812.50."
-④ Guardrail salida: S/ 2812.50 viene de la tool ✔ · sin amenazas ✔
-                   {nombre} → "Carlos Ramírez" (de la sesión, no del texto)
+                   bóveda(thread) = {PERSONA_1: "Carlos Ramírez", ...}   ← Postgres, cifrada
+③ Agente (nube) → get_debts()   [customer_ref desde el token de la empresa]
+                   tool → [{"current_amount": "2812.50", "currency": "PEN", ...}]
+   LLM responde:   "[PERSONA_1], tu deuda actual es S/ 2812.50."
+④ Guardrail salida: S/ 2812.50 viene de la tool ✔ · sin amenazas ✔ · sin datos en claro ✔
+                   [PERSONA_1] → "Carlos Ramírez" (de la bóveda de esta conversación)
                           │
-Usuario ve:        "Sr(a). Carlos Ramírez, su deuda actual es S/ 2812.50."
+Usuario ve:        "Carlos Ramírez, tu deuda actual es S/ 2812.50."
 ```
+
+El DNI escrito en el chat **no** cambia la identidad: la deuda se busca con el `customer_ref` del token.
 
 | Quién | Qué ve |
 |---|---|
 | Usuario | Sus datos reales |
-| Nube (OpenAI) | Etiquetas, código opaco y montos |
-| Memoria (Postgres) | Texto enmascarado |
+| Nube (LLM) | Etiquetas, montos y estados |
+| Postgres (mensajes, checkpointer) | Texto enmascarado; la bóveda, cifrada |
+| Asesor (plataforma) | Datos rehidratados |
 | LangSmith | Texto enmascarado desde el origen + anonimizador como segunda red |
 
-## 5. En el código del M2
+## 5. En el código
 
-- `src/privacidad.py`: `enmascarar(texto) -> (texto_enmascarado, boveda)` y `rehidratar(texto, boveda, cliente)`.
-- `src/guardrail_salida.py`: los controles 1–7 como funciones puras + middleware para `create_agent`.
-- `tests/`: frases con DNI, celular, tarjeta y nombre; respuestas con monto inventado, con descuento inactivo y con frase de amenaza. Demo sugerida: pedir "dame un 95 %" y mostrar el bloqueo en la traza.
+Implementado en el cambio `guardrails-and-privacy`: funciones puras y probadas. **Conectarlas al flujo se hace con el usuario** (paso 3 de `../plan_m2.md`).
+
+| Función | Archivo | Qué hace |
+|---|---|---|
+| `check_input(text) -> InputDecision` | `cleo/guardrails.py` | `CONTINUE`, `REJECT` (`empty`, `too_long`, `manipulation`) o `ESCALATE` (`sensitive`) |
+| `mask(text, known) -> MaskResult` · `mask_async(...)` | `cleo/privacy.py` | Texto con etiquetas + entradas nuevas para la bóveda; reutiliza las etiquetas conocidas de la conversación |
+| `rehydrate(text, entries) -> str` | `cleo/privacy.py` | Devuelve los valores reales; deja intactas las etiquetas ajenas |
+| `warm_up()` | `cleo/privacy.py` | Carga spaCy y Presidio al arrancar (ya se llama en el `lifespan` de la API) |
+| `anonymize_for_traces(text) -> str` | `cleo/privacy.py` | Segunda red para LangSmith, solo con reglas |
+| `PostgresVaultRepository(sessions, key)` · `InMemoryVaultRepository()` | `cleo/infrastructure/vault.py` | `load(thread_id)` y `save(thread_id, entries)`; cifrado Fernet (`VAULT_KEY`), vencimiento de 30 días |
+| `build_output_context(tenant, tool_results, system_prompt, tool_names)` | `cleo/guardrails.py` | Arma lo permitido a partir de lo que devolvieron las tools en el turno |
+| `check_output(text, context) -> list[Violation]` | `cleo/guardrails.py` | Violaciones `unbacked_amount`, `inactive_discount`, `personal_data`, `forbidden_phrase`, `prompt_leak` y `payment_method`, cada una con su motivo en español |
+| Respuestas fijas | `cleo/application/replies.py` | `empty_message`, `message_too_long`, `manipulation`, `out_of_domain`, `login_required`, `safe_response`, `fallback`, `live_handoff`, `callback`, `sensitive`, `judicial` |
+
+**Orden previsto en el flujo (paso 3 de `../plan_m2.md`):**
+
+```
+check_input → (REJECT: respuesta fija · ESCALATE: derivar)
+  → vault.load + mask_async → vault.save(new_entries)
+  → dispatcher → workflow o agente
+  → check_output(respuesta, build_output_context(...))
+       violaciones → 1 reintento con los motivos → si persiste, safe_response + derivar
+  → rehydrate → respuesta al cliente
+```
+
+**Detalles que conviene saber:**
+- **Correos:** el detector es propio. El de Presidio valida dominios por internet y rechaza `.example`.
+- **«S/» como nombre:** spaCy a veces etiqueta el símbolo de soles como si fuera una persona; un filtro exige al menos una palabra real en los nombres.
+- **Números de 8 dígitos:** se tratan como DNI (ante la duda, se enmascara). Los montos con decimales, `OP-…` y las fechas no se tocan.
 
 **Frase para la sustentación:** *"Usamos IA local donde aporta (detectar datos personales) y la nube donde rinde (conversar y usar tools). El modelo de la nube nunca ve un dato que identifique a alguien, y ningún monto llega al cliente sin estar respaldado por una tool."*

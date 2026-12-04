@@ -1,0 +1,48 @@
+/* Cléo design tokens. Source of truth: docs/diseno.md §9. Do not use loose colors in components. */
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-Variable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --color-bg: #ffffff;
+  --color-surface: #f4f7fb;
+  --color-border: #e2e8f0;
+  --color-border-strong: #8492a6;
+  --color-text: #0b1220;
+  --color-text-muted: #475569;
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-link: #1d4ed8;
+  --color-accent: #38bdf8;
+  --color-accent-soft: #e0f2fe;
+  --color-on-accent-soft: #075985;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  --color-bg: #000000;
+  --color-surface: #141414;
+  --color-border: #262626;
+  --color-border-strong: #5f5f68;
+  --color-text: #f5f7fa;
+  --color-text-muted: #a1a1aa;
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-link: #60a5fa;
+  --color-accent-soft: #082f49;
+  --color-on-accent-soft: #7dd3fc;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+}

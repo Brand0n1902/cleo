@@ -1,0 +1,188 @@
+<div
+  class="font-sans text-text antialiased"
+  [class.dark]="dark()"
+  [style.--color-primary]="color()"
+  [style.--color-primary-hover]="hoverColor()"
+>
+  @if (!chat.isOpen()) {
+    <button
+      #launcher
+      type="button"
+      class="fixed right-5 bottom-5 z-[2147483000] flex size-14 items-center justify-center rounded-full bg-primary text-white shadow-[0_8px_24px_rgb(11_18_32/0.16)] transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none"
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      [attr.aria-label]="'Abrir el chat de ' + companyName()"
+      (click)="open()"
+    >
+      <!-- Lucide: message-circle -->
+      <svg
+        class="size-6"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+      </svg>
+    </button>
+  } @else {
+    <section
+      role="dialog"
+      aria-labelledby="cleo-title"
+      class="fixed inset-0 z-[2147483000] flex flex-col bg-bg sm:inset-auto sm:right-5 sm:bottom-5 sm:h-[600px] sm:max-h-[calc(100vh-40px)] sm:w-[380px] sm:rounded-2xl sm:border sm:border-border sm:shadow-[0_8px_24px_rgb(11_18_32/0.08)] dark:sm:shadow-none"
+      (keydown)="onPanelKeydown($event)"
+    >
+      <header class="flex items-center gap-3 border-b border-border py-2 pr-2 pl-4">
+        <div class="min-w-0 flex-1">
+          <h2 id="cleo-title" class="truncate text-base font-semibold">{{ assistantName() }}</h2>
+          @if (chat.companyName()) {
+            <p class="truncate text-xs text-text-muted">{{ chat.companyName() }}</p>
+          }
+        </div>
+        <button
+          type="button"
+          class="flex size-11 items-center justify-center rounded-lg text-text-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary dark:focus-visible:outline-link"
+          aria-label="Cerrar el chat"
+          (click)="close()"
+        >
+          <!-- Lucide: x -->
+          <svg
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
+
+      <p class="border-b border-border px-4 py-2 text-xs text-text-muted">
+        Tus datos se protegen según la Ley 29733. No compartas contraseñas ni números de tarjeta.
+      </p>
+
+      @if (chat.appearanceFailed()) {
+        <div class="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+          <p role="alert" class="text-sm text-text">
+            El chat no está disponible en este momento. Inténtalo de nuevo en unos minutos o usa los
+            otros canales de atención de esta página.
+          </p>
+          <button
+            type="button"
+            class="h-11 rounded-lg border border-border-strong px-4 text-sm font-semibold text-text hover:bg-surface focus-visible:outline-2 focus-visible:outline-primary dark:focus-visible:outline-link"
+            (click)="chat.loadAppearance()"
+          >
+            Reintentar
+          </button>
+        </div>
+      } @else {
+        <div
+          #log
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+          aria-label="Mensajes"
+          class="flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
+        >
+          <p class="max-w-[85%] self-start rounded-2xl bg-surface px-3 py-2 text-base text-text">
+            Hola, soy {{ assistantName() }}, el asistente de {{ companyName() }}. ¿En qué te ayudo?
+          </p>
+          @for (entry of chat.entries(); track entry.seq ?? 'local:' + entry.text) {
+            @switch (entry.author) {
+              @case ('CUSTOMER') {
+                <p
+                  class="max-w-[85%] self-end rounded-2xl bg-primary px-3 py-2 text-base whitespace-pre-line text-white"
+                >
+                  <span class="sr-only">Tú: </span>{{ entry.text }}
+                </p>
+              }
+              @case ('ADVISOR') {
+                <div
+                  class="max-w-[85%] self-start rounded-2xl bg-accent-soft px-3 py-2 text-base text-on-accent-soft"
+                  data-author="advisor"
+                >
+                  <p class="text-xs font-semibold">Asesor · {{ entry.advisor_name || 'Equipo' }}</p>
+                  <p class="whitespace-pre-line">{{ entry.text }}</p>
+                </div>
+              }
+              @case ('SYSTEM') {
+                <p class="self-center px-4 text-center text-xs text-text-muted">{{ entry.text }}</p>
+              }
+              @default {
+                <p
+                  class="max-w-[85%] self-start rounded-2xl bg-surface px-3 py-2 text-base whitespace-pre-line text-text"
+                >
+                  <span class="sr-only">{{ assistantName() }}: </span>{{ entry.text }}
+                </p>
+              }
+            }
+          }
+          @if (chat.sending()) {
+            <p class="self-start text-xs text-text-muted">
+              {{ assistantName() }} está escribiendo…
+            </p>
+          }
+        </div>
+
+        @if (chat.error(); as error) {
+          <p role="alert" class="mx-4 mb-2 text-sm text-danger">{{ error }}</p>
+        }
+
+        @if (chat.canHandoff()) {
+          <button
+            type="button"
+            class="mx-4 mb-1 h-11 self-start rounded-lg px-2 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary dark:text-link dark:focus-visible:outline-link"
+            (click)="chat.requestHandoff()"
+          >
+            Hablar con una persona
+          </button>
+        }
+
+        <form class="flex items-end gap-2 border-t border-border p-3" (submit)="send($event)">
+          <label for="cleo-message" class="sr-only">Escribe tu mensaje</label>
+          <textarea
+            #textInput
+            id="cleo-message"
+            rows="1"
+            maxlength="1000"
+            placeholder="Escribe tu mensaje"
+            class="max-h-32 min-h-11 flex-1 resize-none rounded-lg border border-border-strong bg-bg px-3 py-2.5 text-base text-text placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary dark:focus-visible:outline-link"
+            [value]="draft()"
+            (input)="draft.set($any($event.target).value)"
+            (keydown.enter)="onEnter($event)"
+          ></textarea>
+          <button
+            type="submit"
+            class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 motion-reduce:transition-none dark:focus-visible:outline-link"
+            aria-label="Enviar"
+            [disabled]="!canSend()"
+          >
+            <!-- Lucide: send-horizontal -->
+            <svg
+              class="size-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904zM6 12h16"
+              />
+            </svg>
+          </button>
+        </form>
+      }
+
+      <footer class="py-2 text-center text-xs text-text-muted">con Cléo</footer>
+    </section>
+  }
+</div>

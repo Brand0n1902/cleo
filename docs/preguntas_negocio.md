@@ -1,5 +1,8 @@
-# finantIA — Preguntas de negocio para el desarrollo
+# Cléo — Caso de referencia: preguntas de negocio
 
+> **Registro histórico.** Son las respuestas sobre la empresa del caso de referencia (anonimizada), con las que se diseñó Cléo.
+> Lo que vale para todas las empresas pasó a `reglas_negocio.md`; lo específico de esta empresa sería la configuración de un cliente de Cléo. **No se usa como fuente de reglas:** para eso están `reglas_negocio.md` y `dudas_pendientes.md`.
+>
 > Responde en la columna **Respuesta**. Si te sirve el supuesto propuesto, escribe "ok".
 > Prioridad: 🔴 bloquea el desarrollo · 🟡 cambia el diseño · 🟢 se puede asumir.
 > **Datos:** todo lo que pongas aquí debe ser ficticio o anonimizado, porque irá a GitHub y a LangSmith.

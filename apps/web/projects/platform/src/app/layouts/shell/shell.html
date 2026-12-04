@@ -1,0 +1,95 @@
+<div class="flex min-h-dvh bg-bg text-text">
+  <!-- Desktop: side menu -->
+  <aside class="hidden w-64 shrink-0 flex-col border-r border-border bg-surface md:flex">
+    <div class="flex h-16 items-center px-5">
+      <picture>
+        <source srcset="brand/cleo-logo-inverso.svg" media="(prefers-color-scheme: dark)" />
+        <img src="brand/cleo-logo-principal.svg" alt="Cléo" width="96" height="48" />
+      </picture>
+    </div>
+    <nav class="flex-1 space-y-1 px-3" aria-label="Secciones">
+      @for (item of nav(); track item.path) {
+        <a
+          class="flex h-11 items-center gap-3 rounded-[10px] px-3 text-sm font-medium text-text-muted hover:bg-bg hover:text-text"
+          routerLinkActive="!bg-accent-soft !text-on-accent-soft"
+          [routerLink]="item.path"
+        >
+          <cleo-icon [name]="item.icon" />
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+    <div class="border-t border-border p-4">
+      <p class="truncate text-sm font-medium">{{ auth.me()?.full_name }}</p>
+      <p class="truncate text-xs text-text-muted">{{ companyName() }}</p>
+      <button
+        class="mt-3 flex h-11 w-full items-center gap-2 rounded-[10px] px-2 text-sm text-text-muted hover:bg-bg hover:text-text"
+        type="button"
+        (click)="logout()"
+      >
+        <cleo-icon name="logout" />
+        Cerrar sesión
+      </button>
+    </div>
+  </aside>
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="flex h-16 items-center gap-3 border-b border-border px-4 md:px-8">
+      <img
+        class="md:hidden"
+        src="brand/cleo-logo-principal.svg"
+        alt="Cléo"
+        width="72"
+        height="36"
+      />
+      <div class="ml-auto flex items-center gap-3">
+        @if (auth.isOwner()) {
+          <label class="flex items-center gap-2 text-sm">
+            <span class="hidden text-text-muted sm:inline">Empresa</span>
+            <select
+              class="h-11 rounded-[10px] border border-border-strong bg-bg px-3 text-sm text-text"
+              aria-label="Empresa con la que trabajas"
+              [value]="tenant.tenantId() ?? ''"
+              (change)="chooseTenant($any($event.target).value)"
+            >
+              @for (option of tenantOptions(); track option.id) {
+                <option [value]="option.id">{{ option.name }}</option>
+              }
+            </select>
+          </label>
+        } @else {
+          <span class="text-sm text-text-muted md:hidden">{{ companyName() }}</span>
+        }
+        <button
+          class="flex h-11 w-11 items-center justify-center rounded-[10px] text-text-muted hover:bg-surface md:hidden"
+          type="button"
+          aria-label="Cerrar sesión"
+          (click)="logout()"
+        >
+          <cleo-icon name="logout" />
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 px-4 pt-6 pb-24 md:px-8 md:pb-8">
+      <router-outlet />
+    </main>
+  </div>
+
+  <!-- Phone: bottom navigation -->
+  <nav
+    class="fixed inset-x-0 bottom-0 z-10 flex border-t border-border bg-bg md:hidden"
+    aria-label="Secciones"
+  >
+    @for (item of nav(); track item.path) {
+      <a
+        class="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] text-text-muted"
+        routerLinkActive="!text-primary"
+        [routerLink]="item.path"
+      >
+        <cleo-icon [name]="item.icon" />
+        {{ item.label }}
+      </a>
+    }
+  </nav>
+</div>

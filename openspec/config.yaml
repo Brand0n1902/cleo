@@ -1,0 +1,44 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Project: Cléo, a customer-service assistant product for debt collection companies.
+  Each company is a tenant (config in tenants/); no company lives in the code or in this repo.
+  Product and roadmap: docs/producto.md. Business rules: docs/reglas_negocio.md.
+  Read .claude/CLAUDE.md first; details in docs/ (business rules, architecture, stack).
+  Check docs/dudas_pendientes.md before assuming a business rule.
+  Architecture: docs/arquitectura/ (propuesta_arquitectura, integraciones, widget, concurrencia_y_escalabilidad).
+  Simplest solution that solves today's problem: no speculative abstractions,
+  patterns or config (docs/arquitectura/stack_tecnologico.md §7.3).
+  Code identifiers in English, using the glossary in stack_tecnologico.md §7.5.
+
+rules:
+  proposal:
+    - State what is out of scope
+  design:
+    - Prefer the simplest design; mention alternatives in one line, not as options to build
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

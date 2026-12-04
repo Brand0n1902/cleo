@@ -1,119 +1,186 @@
-# finantIA — Arquitectura mejorada (Proyecto integrador M2)
+# Cléo — Arquitectura
 
-> Fuente única del diagrama: `finantIA_arquitectura.excalidraw` (editable) y `finantIA_arquitectura_preview.png` (vista previa) se derivan de este documento.
-> Privacidad y guardrail de salida en detalle: `privacidad_y_guardrails.md`.
-> **Alcance:** integrador M2. El RAG queda fuera y pasa al proyecto final.
+> Vista general del producto: componentes, contratos, flujo conversacional, derivación a humano y datos.
+> Detalle por tema: `integraciones.md` (empresas y conectores), `widget.md`, `concurrencia_y_escalabilidad.md`, `privacidad_y_guardrails.md`, `stack_tecnologico.md`.
+> Qué se construye para el M2 y en qué orden: `../plan_m2.md`.
+> El diagrama `cleo_arquitectura.excalidraw` se deriva de este documento. **Pendiente:** rehacerlo con la arquitectura de producto (el actual muestra el diseño anterior).
 
-## 1. Tipo de arquitectura
-
-**Híbrida** (§5 del PDF): un **dispatcher determinista** no separa usuarios: **habilita niveles de permiso anidados**.
-
-```
-Nivel PÚBLICO = { FAQ, escalar a humano }
-Nivel CLIENTE = PÚBLICO ∪ { estado de deuda, estado CNA, oferta, registrar acuerdo }
-```
-
-- Sin sesión → solo PÚBLICO, resuelto por un **workflow** (preguntas predecibles).
-- Con sesión → PÚBLICO + CLIENTE, resuelto por un **agente ReAct con `create_agent`**. El agente **hereda** las capacidades públicas: sus tools incluyen `responder_faq` y `escalar_a_humano`.
-- Ambos niveles leen la misma `faq.md` a través de una sola función, `buscar_en_faq()`. El workflow la llama directamente y el agente vía la tool `responder_faq`. No hay información duplicada.
-- El dispatcher se evalúa **en cada mensaje**. Si el usuario inicia sesión a mitad del chat, su siguiente mensaje ya entra al agente con los últimos mensajes como historial.
-
-## 2. Flujo
+## 1. Componentes
 
 ```
-Usuario (chat)
+        Web de la empresa (su dominio)                             Cléo
+┌─────────────────────────────────────────┐        ┌──────────────────────────────────────────┐
+│ Su página                               │        │ cleo-widget (Angular Elements)           │
+│   <cleo-chat tenant="…"> ───────────────┼── ① ──►│   loader.js liviano + panel de chat      │
+│                                         │        │            │                             │
+│ Su backend                              │        │            ▼                             │
+│   emite el token del cliente ───────────┼── ② ──►│ cleo-api (FastAPI + LangGraph)           │
+│   expone sus APIs (deudas, campañas…) ◄─┼── ③ ───┤   dispatcher · workflow · agente         │
+│                                         │        │   privacidad · guardrails · handoff      │
+└─────────────────────────────────────────┘        │   conectores por tipo · config por empresa│
+                                                   │            ▲                             │
+                     Asesores de la empresa ──────►│ cleo-platform (Angular PWA)              │
+                                                   │            │                             │
+                                                   │ PostgreSQL (esquema cleo + checkpointer) │
+                                                   └──────────────────────────────────────────┘
+```
+
+| Componente | Qué hace |
+|---|---|
+| **cleo-widget** | Chat que la empresa inserta en su web. Ver `widget.md`. |
+| **cleo-api** | Todo el comportamiento: recibe mensajes, decide el nivel, ejecuta el workflow o el agente, llama a las APIs de la empresa, aplica privacidad y guardrails, gestiona la derivación. |
+| **cleo-platform** | PWA para los asesores (bandeja, conversación, ficha del cliente). Pensada primero para el celular, completa en el escritorio. |
+| **PostgreSQL** | Conversaciones, mensajes, derivaciones, bóveda de privacidad, claves de idempotencia, asesores y el checkpointer de LangGraph. |
+| **Configuración por empresa** | `tenants/<empresa>.yaml` + su FAQ. Ver `integraciones.md`. |
+| **Empresa de demostración** | "Cobranzas Demo": API simulada + web de demostración, dentro del repo (`../producto.md` §5). |
+
+## 2. Los tres contratos con la empresa
+
+| # | Contrato | Resumen | Detalle |
+|---|---|---|---|
+| ① | **Widget** | La empresa agrega un `<script>` y `<cleo-chat tenant="…">`. Sin token, nivel PÚBLICO. | `widget.md` |
+| ② | **Identidad** | El backend de la empresa emite un JWT de 15 min, firmado con su secreto: `{tenant, customer_ref, exp}`. El widget lo envía con cada mensaje. Cléo lo verifica y habilita el nivel CLIENTE. `customer_ref` es opaco: Cléo nunca recibe el documento del cliente. | `integraciones.md` §3 |
+| ③ | **Conectores** | Cléo llama a las APIs de la empresa de servidor a servidor, por tipo (deudas, campañas, acuerdos, constancia), y traduce sus respuestas al modelo de Cléo según la configuración. | `integraciones.md` §4 |
+
+## 3. Flujo conversacional (arquitectura híbrida)
+
+Un **dispatcher determinista** no separa usuarios: **habilita niveles de permiso anidados**.
+
+```
+Nivel PÚBLICO = { FAQ, derivar a humano }
+Nivel CLIENTE = PÚBLICO ∪ { deudas, campañas, constancia, registrar acuerdo }
+```
+
+```
+Mensaje del widget (tenant, thread_id, texto, token?)
+  │
+  ▼
+⓪ Candado de la conversación (un mensaje a la vez por thread_id) · ver concurrencia
   │
   ▼
 ① Guardrail de entrada · código
-   - mensaje vacío o > 1000 caracteres → pedir reformular
+   - vacío o > 1000 caracteres → pedir reformular
    - patrones de prompt injection → respuesta fija
-   - capa de privacidad: detector local (Presidio + spaCy) enmascara DNI, celular,
-     nombre, correo y tarjeta ANTES de invoke; valores reales en bóveda por thread_id
-   - salud o fallecimiento → intervención humana
+   - capa de privacidad: Presidio + spaCy (local) enmascara documento, celular, nombre,
+     correo y tarjeta ANTES de llamar al LLM; los valores reales van a la bóveda
+   - salud o fallecimiento → derivar a humano
   │
   ▼
-② Dispatcher · código (no LLM): ¿qué nivel habilito?
-   cliente_id sale del login, nunca del texto del chat
-   se evalúa en cada mensaje
+② Dispatcher · código (no LLM), en cada mensaje
+   - ¿la conversación está en modo ASESOR? → el mensaje va a la plataforma, no al bot
+   - ¿token válido? → nivel CLIENTE con su customer_ref · si no → nivel PÚBLICO
   │
-  ├── sin sesión ─► ③A Workflow · Nivel PÚBLICO
-  │          Clasificar intención (LLM barato, salida estructurada Pydantic)
-  │            ├─ info_general → Responder desde FAQ (faq.md versionado)
-  │            │    (registro, logueo, cómo operar, ofertas vigentes, cómo consultar deuda)
-  │            ├─ consulta_personal (mi deuda, mi CNA, negociar) → "Inicia sesión" (respuesta fija)
-  │            ├─ fuera_de_dominio → respuesta fija
-  │            └─ sin_coincidencia / pide humano → ⑥ Intervención humana
+  ├── PÚBLICO ─► ③A Workflow
+  │       Clasificar intención (LLM barato, salida estructurada Pydantic)
+  │         ├─ info_general → responder desde la FAQ de la empresa
+  │         ├─ consulta_personal → "Inicia sesión en la web de {empresa}" (respuesta fija)
+  │         ├─ fuera_de_dominio → respuesta fija
+  │         └─ sin_coincidencia / pide humano → ⑥ derivación
   │
-  └── con sesión ─► ③B Agente · Nivel CLIENTE (hereda PÚBLICO) · create_agent (ReAct)
-             contexto: cliente_id inyectado (ToolRuntime)
-             tools nivel PÚBLICO (heredadas):
-               responder_faq(pregunta)                 ← misma faq.md que el workflow
-               escalar_a_humano(motivo)
-             tools nivel CLIENTE (reglas de negocio en código, Decimal, @traceable):
-               consultar_estado_deuda()
-               consultar_estado_cna()
-               siguiente_oferta(monto_disponible?, opciones_rechazadas[])
-               registrar_acuerdo(opcion, fecha_pago)   ← ④ requiere confirmación
-             ⑤ memoria: checkpointer Postgres por thread_id + resumen (middleware)
-                (fallback: InMemorySaver si no hay Postgres)
-             límites: recursion_limit, temperature=0
+  └── CLIENTE ─► ③B Agente ReAct (create_agent), hereda el nivel PÚBLICO
+          contexto: tenant + customer_ref inyectados (ToolRuntime), nunca del texto
+          tools PÚBLICO:  search_faq(question) · escalate_to_human(reason)
+          tools CLIENTE (solo las que la empresa configuró):
+            get_debts() · get_campaigns(debt_id) · get_cna_status()
+            register_agreement(debt_id, installments, first_payment_date)  ← ④ confirmación
+          ⑤ memoria: checkpointer Postgres por thread_id + resumen (middleware)
+          límites: recursion_limit, temperature = 0
   │
   ▼
-Guardrail de salida · código (sin LLM)
-   agente: montos respaldados por tools · solo descuentos activos · sin datos de otros
-           · sin amenazas · sin fuga del prompt · medios de pago permitidos · rehidratación
-   workflow FAQ: fuga del prompt + medios de pago
-   falla → 1 reintento con el motivo → si persiste, respuesta segura + fallback/humano
+Guardrail de salida · código, sin LLM (ver privacidad_y_guardrails.md)
+   montos respaldados · campañas vigentes · sin datos de otros · sin frases prohibidas
+   · sin fuga del prompt · medios de pago de la empresa · rehidratación
+   falla → 1 reintento con el motivo → si persiste, respuesta segura + derivación
   │
   ▼
-Respuesta al usuario
+Respuesta al widget (SSE: eventos de progreso + mensaje final completo)
+   En el M2: el widget recibe el mensaje final en la respuesta del POST y consulta los nuevos cada pocos segundos (sin SSE)
 
-⑦ Fallback (solo ruta de error): tool con error / GraphRecursionError / API caída
-   → mensaje fijo + ticket → Respuesta al usuario
-
-Transversal: ⑧ LangSmith (trazas, tags por ruta, metadata, anonimizador PII)
-Datos simulados: deudores.csv (core), acuerdos.csv, tickets.csv · faq.md compartido (fuente única de la FAQ)
+⑦ Fallback (ruta de error): API de la empresa caída o con timeout, respuesta inválida,
+   GraphRecursionError, LLM caído → mensaje fijo con los canales de la empresa + derivación
+Transversal: ⑧ LangSmith (trazas con tags por ruta y por empresa, datos enmascarados)
 ```
 
-## 2b. Atención humana (handoff)
+- Ambos niveles leen la FAQ de la empresa con una sola función, `search_faq()`.
+- El agente solo recibe las tools de los tipos que la empresa configuró: si no tiene constancias, `get_cna_status` no existe para él.
+- `register_agreement` muestra el resumen, espera el "sí" explícito y envía la clave de idempotencia (`concurrencia_y_escalabilidad.md`).
 
-Cuando el workflow no encuentra respuesta o el agente llama a `escalar_a_humano`:
+## 4. Derivación a humano (handoff)
 
-1. **Handoff (código):** crea un registro en la cola (`handoffs` en Postgres: `thread_id`, `cliente_id`, motivo, **resumen de la memoria**, estado, canal) y marca el hilo en **modo asesor**.
-2. **¿Asesor libre en ≤ 5 min y en horario?**
-   - **Sí → Opción 1 (principal): el asesor responde en el mismo chat.** Aviso inmediato: «Un asesor continuará este chat en unos minutos». Desde la **consola del asesor** ve el resumen y el historial (no vuelve a preguntar nada), toma el ticket y escribe en el **mismo `thread_id`**.
-   - **No → Opción 2 (respaldo): contacto por otro medio** (llamada, WhatsApp o correo). Aviso: «Le contactaremos por {canal} en {horario}». Se registra un ticket de callback.
-3. **Mientras el hilo está en modo asesor**, el dispatcher envía los mensajes del usuario a la consola, no al bot.
-4. **Cierre:** el asesor devuelve el chat al bot (modo bot) o finaliza la atención. Como sus mensajes quedan en el mismo hilo, el bot retoma sabiendo lo que se acordó.
+Cuando el workflow no encuentra respuesta, el agente llama a `escalate_to_human` o una regla lo exige (`../reglas_negocio.md` §2.4):
 
-**Alcance M2:** la consola del asesor es un script o notebook que lee la cola en Postgres y escribe en el hilo. En la demo se ven dos terminales lado a lado, cliente y asesor. Un panel web en tiempo real (websockets) y notificaciones quedan para el proyecto final.
+1. **Registro:** se crea un `handoff` (motivo, resumen de la conversación, estado `WAITING`) y la conversación pasa a modo **ASESOR**.
+2. **¿Hay un asesor disponible en horario y en ≤ 5 min?** (horario y tiempo, de la configuración de la empresa)
+   - **Sí → en vivo:** aviso «Un asesor continuará este chat en unos minutos». El asesor lo toma en la plataforma (toma atómica), ve el resumen, el historial y la ficha del cliente, y responde en el **mismo `thread_id`**.
+   - **No → pedido de contacto:** aviso «Te contactaremos por {canal} en {horario}». El handoff queda como `CALLBACK`.
+3. **Mientras está en modo ASESOR**, los mensajes del cliente van a la plataforma, no al bot.
+4. **Cierre:** el asesor devuelve el chat al bot (modo BOT) o lo cierra. Como sus mensajes quedan en el mismo hilo, el bot retoma sabiendo lo acordado.
 
-## 3. Qué cambió respecto al diagrama original y por qué
+En el M2, el asesor atiende desde la **bandeja** de la plataforma, y el widget y la bandeja consultan los mensajes nuevos cada pocos segundos. El tiempo real (WebSocket) llega en el proyecto final.
 
-| # | Original | Mejorado | Por qué |
-|---|---|---|---|
-| 1 | `finantIA` sin regla definida | **Dispatcher en código que habilita niveles** (PÚBLICO / PÚBLICO + CLIENTE) | Determinista, gratis y no se equivoca. El LLM no decide quién eres. |
-| 1b | Con registro y sin registro como mundos separados | **El nivel CLIENTE hereda el PÚBLICO.** El agente tiene `responder_faq` y `escalar_a_humano`. | Un cliente con sesión puede hacer todo lo que hace un anónimo, y más. Una sola FAQ compartida. |
-| 2 | "Sin registro" con tools y RAG | **Workflow**: clasificar → FAQ o "inicia sesión" | Preguntas predecibles. No necesitan un agente (mínima complejidad). |
-| 3 | "Consultar deuda" sin registro | Se vuelve un **instructivo en la FAQ**. La consulta real solo con login. | Evita fuga de datos personales sin autenticación. |
-| 4 | RAG de documentación | **FAQ en `faq.md`** | El documento es corto y el RAG pasa al proyecto final. |
-| 5 | "BD – Cachear información" | **Postgres como memoria conversacional** (checkpointer + resumen) | La memoria es obligatoria (10 pts). Caché de datos financieros = riesgo de mostrar estados viejos. |
-| 6 | "Sin conocimiento o mala calidad" (sin criterio) | **Reglas deterministas** → `escalar_a_humano` | Medible y auditable, sin LLM-juez extra. |
-| 7 | Dos cajas de intervención humana, sin continuidad | **Un handoff compartido**: cola + consola del asesor en el mismo chat, o contacto por otro medio como respaldo | El cliente recibe aviso inmediato y el asesor continúa con el contexto, sin repetir preguntas. |
-| 8 | Sin confirmación | **Confirmación antes de `registrar_acuerdo`** | Control mínimo de §7. Validado en código, no en el prompt. |
-| 9 | `cliente_id` implícito | **Inyectado desde la sesión** (`ToolRuntime`) | El usuario no puede pedir datos de otro cliente. |
-| 10 | Sin guardrail ni fallback | **Guardrail de entrada y de salida + fallback** | Controles de §7. Ningún monto llega al cliente sin respaldo de una tool. |
-| 11 | Sin tratamiento de datos personales | **Capa de privacidad**: detector local + enmascarado + bóveda + rehidratación | La nube nunca ve datos que identifiquen a alguien (Ley 29733). Detalle en `privacidad_y_guardrails.md`. |
+**Cómo está construido hoy (cambio `advisor-inbox`):**
+- API pública `/api/chat` (widget) y bandeja `/api/platform/inbox` (pestañas «En espera», «Pedidos de contacto», «Míos», «Cerrados hoy»; tomar, responder, devolver a Cléo, cerrar con resultado, «Disponible / No disponible»).
+- **En vivo** = algún usuario de la empresa marcado «Disponible» y ahora dentro de su horario (en su zona horaria); el «≤ 5 min» aún no se estima. Canal del pedido de contacto: WhatsApp, si no teléfono, si no correo.
+- Un hilo cerrado es final: el widget abre otro. Devolver a Cléo deja el hilo en modo BOT.
+- El texto del cliente y del asesor se guarda enmascarado y se muestra rehidratado; la ficha del cliente se lee en el momento de la API de la empresa.
+- **Punto de conexión de la IA:** `application/chat.py: bot_reply()` devuelve por ahora un texto fijo («todavía estoy aprendiendo… Hablar con una persona»). El dispatcher, el workflow y el agente lo reemplazan; el resumen del handoff (`summary`) también queda para la IA.
 
-## 4. Componentes que se deciden NO usar (y cuándo entrarían)
+## 5. Datos de Cléo (PostgreSQL)
+
+Esquema `cleo`, creado por las migraciones `0001`–`0003` (cambio `platform-data-model`).
+
+**Reglas de todas las tablas de negocio:**
+- **Auditoría:** `created_at`, `modified_at` y `deleted_at`. `modified_at` lo mantiene un trigger de la base, así que se cumple también en los `UPDATE` escritos a mano (por ejemplo, la toma atómica de un caso).
+- **Borrado lógico:** borrar es llenar `deleted_at`. Las claves únicas son índices parciales `WHERE deleted_at IS NULL`, así que un registro borrado no impide crear otro igual. Toda consulta filtra `deleted_at IS NULL`.
+- **Aislamiento por empresa:** toda tabla con datos de una empresa tiene `tenant_id` obligatorio. Las conversaciones de todas las empresas viven en las mismas tablas, nunca en una tabla por empresa.
+- **Excepciones por privacidad:** la bóveda (`vault_entries`) se elimina físicamente al vencer, y las tablas del checkpointer de LangGraph son de LangGraph. Ninguna de las dos usa borrado lógico.
+
+| Tabla | Columnas principales | Nota |
+|---|---|---|
+| `tenants` | `slug`, `name`, `description`, `assistant_name`, `timezone`, `chat_color`, `business_days`, `opens_at`, `closes_at`, `phone`, `whatsapp`, `email`, `judicial_contact` | La empresa y lo que Cléo informa en su nombre |
+| `faq_entries` | `tenant_id`, `question`, `answer`, `position` | FAQ que usan el workflow y `search_faq` |
+| `payment_methods` | `tenant_id`, `name`, `instructions`, `position` | Únicos medios de pago que Cléo puede mencionar |
+| `document_types` | `code` (`DNI`, `FOREIGN_ID`, `RUC`, `PASSPORT`), `name` | Catálogo |
+| `users` | `tenant_id` (nulo = equipo de Cléo), `first_name`, `paternal_surname`, `maternal_surname`, `full_name` (generada), `document_type`, `document_number`, `email`, `is_available` | Personas que entran a la plataforma. `is_available` decide si una derivación es en vivo o pedido de contacto. |
+| `credentials` | `user_id`, `password_hash`, `last_login_at` | Contraseña solo como hash, aparte de `users` |
+| `roles` | `code` (`OWNER`, `ADMIN`, `SUPERVISOR`, `ADVISOR`), `name`, `description` | Catálogo |
+| `user_roles` | PK (`user_id`, `role_code`) | Volver a asignar un rol quitado limpia su `deleted_at` |
+| `tenant_apis` | `tenant_id`, `tool`, `visibility` (`PUBLIC`, `PRIVATE`), `definition` (JSON), `secret_ciphertext`, `is_enabled` | Una API de la empresa por tool de Cléo; el secreto, cifrado |
+| `threads` | `tenant_id`, `customer_ref` (nulo sin sesión), `mode` (`BOT`, `ADVISOR`, `CLOSED`), `last_seq` | Una conversación |
+| `messages` | `thread_id`, `seq`, `author` (`CUSTOMER`, `BOT`, `ADVISOR`, `SYSTEM`), `advisor_id`, `text` (enmascarado) | Transcripción que leen el widget y la plataforma. `seq` es único por conversación. |
+| `handoffs` | `tenant_id`, `thread_id`, `kind` (`LIVE`, `CALLBACK`), `reason`, `summary`, `status` (`WAITING`, `TAKEN`, `RETURNED`, `CLOSED`), `outcome`, `advisor_id`, `taken_at`, `ended_at` | Una conversación puede tener varias derivaciones. `outcome` solo al cerrar: `RESOLVED`, `AGREEMENT_REGISTERED`, `NO_RESPONSE`, `OTHER_CHANNEL`. |
+| `vault_entries` | `thread_id`, `tag`, `ciphertext`, `expires_at` | Bóveda de privacidad, cifrada y con vencimiento |
+| *(checkpointer)* | Tablas propias de LangGraph | Estado del agente, enmascarado |
+
+`messages` y el checkpointer no se duplican: el checkpointer guarda el estado interno del agente; `messages` es la transcripción visible, incluidos los mensajes del workflow y del asesor.
+
+Las deudas, campañas y acuerdos **no se guardan en Cléo**: se leen de la API de la empresa en cada consulta. Guardarlos significaría mostrar montos viejos.
+
+**Datos de prueba:** `uv run python -m cleo.infrastructure.seed` crea "Cobranzas Demo" a partir de `tenants/` (empresa, FAQ y medios de pago) si todavía no existe.
+
+**Para después:** notas internas (`handoff_notes`), respuestas predefinidas (`canned_replies`) y claves de idempotencia propias (`idempotency_keys`), cuando una pantalla o un flujo las use.
+
+## 6. Decisiones y componentes descartados
 
 | Componente | Por qué no ahora | Cuándo entra |
 |---|---|---|
-| RAG | La FAQ es corta y se cubre con un `.md` | Proyecto final, cuando la documentación crezca |
-| Caché | No hay métrica de costo ni latencia que lo pida | Si LangSmith muestra consultas repetidas costosas |
-| LLM-juez de calidad | Las reglas deterministas cubren los casos | Proyecto final, con evals en LangSmith |
-| Segundo agente para "sin registro" | Su flujo es predecible | Si aparecen tareas multipaso sin login |
-| Clasificar intención antes del permiso (FAQ de clientes por el workflow) | Obliga a recordar si hay una negociación en curso y a separar mensajes mixtos | Si LangSmith muestra que las FAQ de clientes encarecen el agente |
-| LLM local para datos sensibles (routing) | El historial compartido igual filtra datos; un 7B en CPU degrada el agente | Si la empresa exige que nada salga de su red (servidor con GPU) |
-| LLM-juez de salida | Costo y latencia en cada mensaje; los controles en código cubren lo medible | Proyecto final, con evals |
-| API, frontend o cloud | Opcional en M2 | Proyecto final |
+| RAG | La FAQ de cada empresa es corta y cabe en un `.md` | Si las FAQ crecen |
+| Caché de datos de la empresa | Mostraría montos viejos | Solo para datos que no cambian (catálogos) |
+| LLM-juez de calidad o de salida | Costo y latencia en cada mensaje; los controles en código cubren lo medible | Proyecto final, con evaluaciones |
+| Segundo agente para el nivel PÚBLICO | Su flujo es predecible | Si aparecen tareas multipaso sin sesión |
+| LLM local para datos sensibles | El historial compartido igual filtra datos; un 7B en CPU degrada al agente | Si una empresa exige que nada salga de su red |
+| Redis, colas, varias copias de la API | No hay tráfico que lo pida | Ver `concurrencia_y_escalabilidad.md` §4 |
+| Iframe para el widget | Choca con el bloqueo de cookies de terceros y complica tamaño y comunicación | Si una empresa exige aislamiento total |
+
+## 7. Por qué esta arquitectura
+
+| Decisión | Por qué |
+|---|---|
+| Dispatcher en código | Determinista, gratis y no se equivoca: el LLM no decide quién es el cliente |
+| CLIENTE hereda PÚBLICO | Un cliente con sesión puede hacer todo lo que hace un anónimo, y más. Una sola FAQ. |
+| Workflow para el nivel PÚBLICO | Preguntas predecibles: no necesitan un agente |
+| Identidad por token de la empresa | Cléo no maneja contraseñas de deudores y no puede recibir el documento de nadie desde el chat |
+| Conectores por tipo + configuración | Ninguna empresa está escrita en el código: Cléo es un producto, no un desarrollo a medida |
+| Guardrails en código | Medibles y auditables; ningún monto llega sin respaldo |
+| Capa de privacidad local | La nube nunca ve datos que identifiquen a alguien (Ley 29733) |
+| Datos de la empresa leídos en vivo | La empresa es la fuente de verdad; Cléo nunca muestra un monto viejo |

@@ -4,21 +4,28 @@ No cookie: the identity comes only from the company's token, and the thread_id i
 conversation's secret. CORS applies only to these routes (ChatCorsMiddleware).
 """
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from langchain_core.language_models import BaseChatModel
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from pydantic import BaseModel
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import Receive, Scope, Send
 
+from cleo.agent import client_agent
+from cleo.agent.tools import ClientContext
 from cleo.api.deps import DbSession
 from cleo.application import chat, replies
 from cleo.application.chat import ChatMessage
+from cleo.application.errors import CompanyUnavailable
 from cleo.application.ports import VaultRepository
 from cleo.domain.tenant import Tenant
 from cleo.infrastructure import conversations
+from cleo.infrastructure.company import build_company_client
 from cleo.infrastructure.conversations import ThreadState
 from cleo.infrastructure.db import get_session_factory
 from cleo.infrastructure.settings import get_settings, identity_secret
@@ -45,6 +52,20 @@ def get_vault() -> VaultRepository:
 
 
 Vault = Annotated[VaultRepository, Depends(get_vault)]
+
+
+@dataclass(frozen=True)
+class AgentDeps:
+    checkpointer: BaseCheckpointSaver[Any]
+    model: BaseChatModel | None = None  # None = OpenAI; tests inject a fake model
+
+
+def get_agent_deps(request: Request) -> AgentDeps:
+    """The checkpointer the lifespan opened (api/app.py)."""
+    return AgentDeps(request.app.state.checkpointer)
+
+
+Agent = Annotated[AgentDeps, Depends(get_agent_deps)]
 
 
 class Appearance(BaseModel):
@@ -164,7 +185,7 @@ async def open_thread(
 
 @router.post("/threads/{thread_id}/messages")
 async def send_message(
-    thread_id: UUID, body: CustomerMessage, session: DbSession, vault: Vault
+    thread_id: UUID, body: CustomerMessage, session: DbSession, vault: Vault, agent: Agent
 ) -> NewMessages:
     text = clean_text(body.text)
     thread, tenant = await _locked_thread(session, thread_id)
@@ -183,10 +204,49 @@ async def send_message(
     masked = await chat.mask_text(vault, thread_id, text)
     created = [await conversations.append_message(session, thread_id, "CUSTOMER", masked)]
     if thread.mode == "BOT":
-        answer = await chat.bot_reply(tenant, thread_id, customer_ref, masked)
-        created.append(await conversations.append_message(session, thread_id, "BOT", answer))
+        answer = await _bot_answer(session, tenant, thread_id, customer_ref, masked, agent)
+        if isinstance(answer, client_agent.Escalation):
+            # Fixed texts, never the model's: a phrase from Cléo, then the handoff notice.
+            intro = replies.escalation_intro(tenant)
+            created.append(await conversations.append_message(session, thread_id, "BOT", intro))
+            outcome = await _handoff(session, vault, tenant, thread_id, answer.reason)
+            created.append(
+                outcome.system_message
+                or await conversations.append_message(session, thread_id, "SYSTEM", outcome.message)
+            )
+        else:
+            created.append(await conversations.append_message(session, thread_id, "BOT", answer))
     await session.commit()
     return NewMessages(messages=to_out(await chat.rehydrate_messages(vault, thread_id, created)))
+
+
+async def _bot_answer(
+    session: DbSession,
+    tenant: Tenant,
+    thread_id: UUID,
+    customer_ref: str | None,
+    text: str,
+    agent: AgentDeps,
+) -> str | client_agent.Escalation:
+    """With a session the CLIENTE agent answers; without one, bot_reply (PÚBLICO level)."""
+    if customer_ref is None:
+        return await chat.bot_reply(tenant, thread_id, customer_ref, text)
+    company = await build_company_client(session, tenant)
+    today = chat.local_today(tenant, datetime.now(UTC))
+    context = ClientContext(customer_ref, company, company, company, company, today)
+    try:
+        return await client_agent.reply(
+            tenant,
+            thread_id,
+            text,
+            context,
+            company.available_tools,
+            agent.checkpointer,
+            agent.model,
+        )
+    except CompanyUnavailable:
+        # A fixed text, never the model: it could fill the gap with an invented amount.
+        return replies.fallback(tenant)
 
 
 @router.get("/threads/{thread_id}/messages")
@@ -208,14 +268,32 @@ async def request_person(
     thread_id: UUID, session: DbSession, vault: Vault, body: HandoffRequest | None = None
 ) -> HandoffResult:
     _, tenant = await _locked_thread(session, thread_id)
+    outcome = await _handoff(session, vault, tenant, thread_id, body.reason if body else None)
+    await session.commit()
+    return HandoffResult(kind=outcome.kind, message=outcome.message)
 
+
+@dataclass(frozen=True)
+class HandoffOutcome:
+    kind: str
+    message: str
+    system_message: ChatMessage | None  # None when the thread already had an open handoff
+
+
+async def _handoff(
+    session: DbSession, vault: VaultRepository, tenant: Tenant, thread_id: UUID, reason: str | None
+) -> HandoffOutcome:
+    """Hand the thread to a person: the «Hablar con una persona» button and the agent's tool.
+
+    The caller holds the thread lock and commits.
+    """
     existing = await conversations.open_handoff_of(session, thread_id)
     if existing is not None:
-        return HandoffResult(kind=existing.kind, message=_handoff_message(tenant, existing.kind))
+        return HandoffOutcome(existing.kind, _handoff_message(tenant, existing.kind), None)
 
     available = await conversations.someone_available(session, tenant.id)
     kind = chat.handoff_kind(tenant, available, datetime.now(UTC))
-    reason = (body.reason or "").strip()[:500] if body else ""
+    reason = (reason or "").strip()[:500]
     reason = (
         await chat.mask_text(vault, thread_id, reason) if reason else chat.DEFAULT_HANDOFF_REASON
     )
@@ -223,9 +301,8 @@ async def request_person(
 
     await conversations.create_handoff(session, tenant.id, thread_id, kind, reason)
     await conversations.set_mode(session, thread_id, "ADVISOR")
-    await conversations.append_message(session, thread_id, "SYSTEM", message)
-    await session.commit()
-    return HandoffResult(kind=kind, message=message)
+    system_message = await conversations.append_message(session, thread_id, "SYSTEM", message)
+    return HandoffOutcome(kind, message, system_message)
 
 
 def _handoff_message(tenant: Tenant, kind: str) -> str:

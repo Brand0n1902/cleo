@@ -29,6 +29,8 @@ export interface ChatEntry {
   author: Author;
   text: string;
   advisor_name?: string | null;
+  /** The customer's message shown while it is being sent; replaced by the saved one. */
+  pending?: boolean;
 }
 
 declare global {
@@ -165,6 +167,11 @@ export class ChatService {
     }
     this.sending.set(true);
     this.error.set(null);
+    // Shown right away: the agent can take a few seconds to answer.
+    this.entries.update((list) => [
+      ...list,
+      { seq: null, author: 'CUSTOMER', text: clean, pending: true },
+    ]);
     try {
       const threadId = await this.ensureThread();
       const body = { text: clean, identity_token: await this.identityToken() };
@@ -173,6 +180,7 @@ export class ChatService {
       this.merge(reply.messages);
       return true;
     } catch {
+      this.dropPending();
       this.error.set(this.unavailable('No pudimos enviar tu mensaje.'));
       return false;
     } finally {
@@ -241,7 +249,10 @@ export class ChatService {
     if (this.threadId && this.mode() !== 'CLOSED') {
       return this.threadId;
     }
+    // A new thread starts empty, except for the message being sent.
+    const pending = this.entries().filter((entry) => entry.pending);
     this.forgetThread();
+    this.entries.set(pending);
     const url = `${this.apiBase}/api/chat/${encodeURIComponent(this.tenant)}/threads`;
     const body = { identity_token: await this.identityToken() };
     const { thread_id } = await firstValueFrom(this.http.post<{ thread_id: string }>(url, body));
@@ -289,9 +300,18 @@ export class ChatService {
     return last;
   }
 
-  /** Adds new messages in `seq` order, once. A server SYSTEM message replaces an equal local one. */
+  private dropPending(): void {
+    this.entries.update((list) => list.filter((entry) => !entry.pending));
+  }
+
+  /**
+   * Adds new messages in `seq` order, once. A server SYSTEM message replaces an equal local one,
+   * and the saved customer message replaces the pending one (in the same update: no flicker).
+   */
   private merge(messages: Message[]): void {
-    this.entries.update((current) => {
+    const savedCustomer = messages.some((m) => m.author === 'CUSTOMER');
+    this.entries.update((all) => {
+      const current = savedCustomer ? all.filter((entry) => !entry.pending) : all;
       const known = new Set(current.map((entry) => entry.seq));
       const fresh = messages.filter((m) => !known.has(m.seq)).sort((a, b) => a.seq - b.seq);
       const serverNotices = new Set(fresh.filter((m) => m.author === 'SYSTEM').map((m) => m.text));

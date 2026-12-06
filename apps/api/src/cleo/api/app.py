@@ -2,6 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import anyio
+from dotenv import load_dotenv
 from fastapi import FastAPI
 
 from cleo import privacy
@@ -16,17 +17,22 @@ from cleo.api.routers import (
     tenant_settings,
     users,
 )
-from cleo.infrastructure.settings import get_settings
+from cleo.infrastructure.checkpointer import open_checkpointer
+from cleo.infrastructure.settings import ENV_FILE, get_settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Load spaCy and Presidio now, not on the first customer message.
     await anyio.to_thread.run_sync(privacy.warm_up)
-    yield
+    async with open_checkpointer() as checkpointer:
+        app.state.checkpointer = checkpointer
+        yield
 
 
 def create_app() -> FastAPI:
+    # LangChain and LangSmith read their keys from os.environ, not from Settings.
+    load_dotenv(ENV_FILE)
     app = FastAPI(title="Cléo API", version="0.1.0", lifespan=lifespan)
     app.include_router(health.router, prefix="/api", tags=["health"])
     app.include_router(auth.router, prefix="/api/platform", tags=["platform"])

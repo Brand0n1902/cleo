@@ -16,7 +16,8 @@
    - Regla de tres: se abstrae a la tercera repetición, no antes.
    - Si dudas entre dos diseños, propón el más corto y menciona el otro en una línea.
    - Lista completa: `docs/arquitectura/stack_tecnologico.md` §7.3.
-4. **Este repo es solo Cléo.** Ninguna empresa cliente (ni su portal, ni sus datos, ni su documentación) vive aquí. Lo propio de una empresa es configuración en la base de datos (`tenants/` solo guarda la semilla de la empresa de demostración).
+4. **Un solo agente a la vez.** Antes de editar, lee `.claude/coordinacion.md`: si otro agente tiene el turno, no toques nada y avisa al usuario. Al empezar y al terminar, actualiza ese archivo.
+5. **Este repo es solo Cléo.** Ninguna empresa cliente (ni su portal, ni sus datos, ni su documentación) vive aquí. Lo propio de una empresa es configuración en la base de datos (`tenants/` solo guarda la semilla de la empresa de demostración).
 
 ## 2. El producto
 
@@ -56,7 +57,12 @@ Detalle: `docs/producto.md` §6.
 
 Marca el avance en `docs/plan_m2.md` §7.
 
-**La IA (dispatcher, workflow, agente, tools de LangChain, prompts, memoria) se construye con el usuario**, no por tu cuenta. Lo que no es IA (modelo de cobranza, funciones de negocio, conectores, API de la empresa de demostración, documentación) sí se puede automatizar, siempre explicando antes qué y por qué.
+**La IA (dispatcher, workflow, agente, tools de LangChain, prompts, memoria) se construye con el usuario:** tú escribes el código; el usuario toma las decisiones de diseño y aprende con el método *predecir → leer → explicar* (unos 10 minutos por pieza):
+1. **Predecir:** antes de cada pieza, una sola pregunta corta («¿cómo lo resolverías?»).
+2. **Leer:** al terminarla, muéstrale solo las 10–20 líneas clave, comentadas. No le muestres el diff entero.
+3. **Explicar:** 2–3 preguntas tipo jurado o entrevista. Si algo no queda claro, se repasa antes de seguir.
+
+Lo que no es IA (modelo de cobranza, funciones de negocio, conectores, API de la empresa de demostración, documentación) se automatiza, siempre explicando antes qué y por qué.
 
 ## 3. Reglas de negocio (resumen)
 

@@ -108,6 +108,27 @@ describe('ChatService', () => {
     expect(localStorage.getItem('cleo:thread:cobranzas-demo')).toBe('t-1');
   });
 
+  it('shows the customer message right away and keeps it once after the answer', async () => {
+    start();
+    const sent = chat.send('¿Cómo pago?');
+
+    expect(chat.entries()).toEqual([
+      { seq: null, author: 'CUSTOMER', text: '¿Cómo pago?', pending: true },
+    ]);
+    await flush();
+    http.expectOne(`${API}/api/chat/cobranzas-demo/threads`).flush({ thread_id: 't-1' });
+    await flush();
+    http
+      .expectOne(`${API}/api/chat/threads/t-1/messages`)
+      .flush({ messages: [message(1, 'CUSTOMER', '¿Cómo pago?'), message(2, 'BOT', 'Así.')] });
+
+    expect(await sent).toBe(true);
+    expect(chat.entries().map((e) => [e.seq, e.author, e.pending])).toEqual([
+      [1, 'CUSTOMER', undefined],
+      [2, 'BOT', undefined],
+    ]);
+  });
+
   it('keeps the text and explains the problem when sending fails', async () => {
     start();
     await flush();
@@ -118,6 +139,7 @@ describe('ChatService', () => {
       .flush(null, { status: 500, statusText: 'Error' });
 
     expect(await sent).toBe(false);
+    expect(chat.entries()).toEqual([]);
     expect(chat.error()).toContain('No pudimos enviar tu mensaje.');
     expect(chat.error()).toContain('otros canales de atención de Cobranzas Demo');
     expect(chat.sending()).toBe(false);

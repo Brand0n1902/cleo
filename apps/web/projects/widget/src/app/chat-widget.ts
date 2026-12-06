@@ -18,6 +18,14 @@ import { ChatService } from './chat.service';
 
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), a[href]';
 
+/** Cléo's message split at blank lines: each paragraph is its own bubble. */
+export function paragraphs(text: string): string[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
+
 /** <cleo-chat tenant="…" api-base="…">: the debtor's chat, defined as a custom element in main.ts. */
 @Component({
   selector: 'cleo-chat',
@@ -45,6 +53,7 @@ export class ChatWidget implements OnInit {
     const color = this.color();
     return color ? `color-mix(in srgb, ${color} 85%, black)` : null;
   });
+  protected readonly paragraphs = paragraphs;
   protected readonly canSend = computed(
     () => this.draft().trim().length > 0 && !this.chat.sending() && !this.chat.appearanceFailed(),
   );

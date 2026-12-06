@@ -82,7 +82,8 @@ Mensaje del widget (tenant, thread_id, texto, token?)
           tools PÚBLICO:  search_faq(question) · escalate_to_human(reason)
           tools CLIENTE (solo las que la empresa configuró):
             get_debts() · get_campaigns(debt_id) · get_cna_status()
-            register_agreement(debt_id, installments, first_payment_date)  ← ④ confirmación
+            quote_agreement(debt_id, campaign_id, installments)
+            register_agreement(debt_id, campaign_id, installments, first_payment_date)  ← ④ confirmación
           ⑤ memoria: checkpointer Postgres por thread_id + resumen (middleware)
           límites: recursion_limit, temperature = 0
   │
@@ -122,6 +123,12 @@ En el M2, el asesor atiende desde la **bandeja** de la plataforma, y el widget y
 - API pública `/api/chat` (widget) y bandeja `/api/platform/inbox` (pestañas «En espera», «Pedidos de contacto», «Míos», «Cerrados hoy»; tomar, responder, devolver a Cléo, cerrar con resultado, «Disponible / No disponible»).
 - **En vivo** = algún usuario de la empresa marcado «Disponible» y ahora dentro de su horario (en su zona horaria); el «≤ 5 min» aún no se estima. Canal del pedido de contacto: WhatsApp, si no teléfono, si no correo.
 - Un hilo cerrado es final: el widget abre otro. Devolver a Cléo deja el hilo en modo BOT.
+
+**Cómo deriva el agente CLIENTE (cambio `escalate-to-human`):**
+- El modelo decide **cuándo**: llama a `escalate_to_human(reason)` si el cliente pide una persona por escrito, disputa la deuda, reclama, insulta, pide más descuento del que ofrecen las campañas, menciona una deuda judicial o habla de salud o de un fallecimiento. La tool está siempre disponible (no depende de las APIs de la empresa) y termina el turno sin otra llamada al modelo (`return_direct`).
+- El código decide **cómo**: la tool solo devuelve el motivo y el router ejecuta la misma derivación que el botón «Hablar con una persona» (`LIVE` o `CALLBACK`, modo ASESOR, motivo enmascarado). Si ya hay una derivación abierta, no crea otra.
+- El cliente recibe dos textos fijos: la frase de Cléo «Entiendo. Para ayudarte mejor, te paso con una persona del equipo de {empresa}.» y después el aviso de la derivación. El modelo no los escribe, porque no sabe si hay asesores disponibles ni el horario.
+- Salud y fallecimiento los detecta primero el código (`guardrails.check_input`), que se conecta al flujo en el paso 3; la tool es la red de seguridad.
 - El texto del cliente y del asesor se guarda enmascarado y se muestra rehidratado; la ficha del cliente se lee en el momento de la API de la empresa.
 - **Punto de conexión de la IA:** `application/chat.py: bot_reply()` devuelve por ahora un texto fijo («todavía estoy aprendiendo… Hablar con una persona»). El dispatcher, el workflow y el agente lo reemplazan; el resumen del handoff (`summary`) también queda para la IA.
 
@@ -150,7 +157,7 @@ Esquema `cleo`, creado por las migraciones `0001`–`0003` (cambio `platform-dat
 | `messages` | `thread_id`, `seq`, `author` (`CUSTOMER`, `BOT`, `ADVISOR`, `SYSTEM`), `advisor_id`, `text` (enmascarado) | Transcripción que leen el widget y la plataforma. `seq` es único por conversación. |
 | `handoffs` | `tenant_id`, `thread_id`, `kind` (`LIVE`, `CALLBACK`), `reason`, `summary`, `status` (`WAITING`, `TAKEN`, `RETURNED`, `CLOSED`), `outcome`, `advisor_id`, `taken_at`, `ended_at` | Una conversación puede tener varias derivaciones. `outcome` solo al cerrar: `RESOLVED`, `AGREEMENT_REGISTERED`, `NO_RESPONSE`, `OTHER_CHANNEL`. |
 | `vault_entries` | `thread_id`, `tag`, `ciphertext`, `expires_at` | Bóveda de privacidad, cifrada y con vencimiento |
-| *(checkpointer)* | Tablas propias de LangGraph | Estado del agente, enmascarado |
+| *(checkpointer)* | `checkpoints`, `checkpoint_writes`, `checkpoint_blobs`, `checkpoint_migrations` (de LangGraph) | Estado del agente por `thread_id`, enmascarado; ahí queda la confirmación pendiente de un acuerdo. Las crea `AsyncPostgresSaver.setup()` al arrancar la API (`infrastructure/checkpointer.py`), **fuera de Alembic**: su versión la maneja LangGraph. |
 
 `messages` y el checkpointer no se duplican: el checkpointer guarda el estado interno del agente; `messages` es la transcripción visible, incluidos los mensajes del workflow y del asesor.
 

@@ -1,12 +1,16 @@
 import re
+from datetime import date
+from decimal import Decimal
 
 import pytest
 
 from cleo.application import replies
+from cleo.domain.collections import AgreementQuote, Currency
 from cleo.domain.tenant import Tenant
-from tests.factories import demo_tenant
+from tests.factories import campaign, demo_tenant
 
 AMOUNT = re.compile(r"(S/|US\$)\s?\d")
+FIRST_PAYMENT = date(2026, 12, 15)
 
 
 @pytest.fixture
@@ -27,6 +31,12 @@ def test_fallback_has_the_company_contacts_and_no_amounts(tenant: Tenant) -> Non
     assert "01 555 0199" in text
     assert "900 000 199" in text
     assert not AMOUNT.search(text)
+
+
+def test_escalation_intro_names_the_company(tenant: Tenant) -> None:
+    assert replies.escalation_intro(tenant) == (
+        "Entiendo. Para ayudarte mejor, te paso con una persona del equipo de Cobranzas Demo."
+    )
 
 
 def test_judicial_includes_the_judicial_contact(tenant: Tenant) -> None:
@@ -50,6 +60,7 @@ def test_every_reply_is_informal_and_without_amounts(tenant: Tenant) -> None:
         replies.safe_response(tenant),
         replies.fallback(tenant),
         replies.live_handoff(),
+        replies.escalation_intro(tenant),
         replies.callback(tenant, "llamada"),
         replies.sensitive(tenant),
         replies.judicial(tenant),
@@ -58,3 +69,78 @@ def test_every_reply_is_informal_and_without_amounts(tenant: Tenant) -> None:
     for text in texts:
         assert not AMOUNT.search(text)
         assert "usted" not in text.lower()
+
+
+def quote(
+    amount: str = "1455.23",
+    installments: int = 3,
+    monthly: str = "485.08",
+    last: str = "485.07",
+    currency: Currency = Currency.PEN,
+) -> AgreementQuote:
+    """A quote as the company calculates it (the summary never recalculates it)."""
+    return AgreementQuote(
+        debt_id="D-1",
+        campaign_id="C-1",
+        currency=currency,
+        amount=Decimal(amount),
+        installments=installments,
+        monthly_amount=Decimal(monthly),
+        last_installment_amount=Decimal(last),
+    )
+
+
+def test_summary_of_installments_has_the_exact_quote(tenant: Tenant) -> None:
+    text = replies.agreement_summary(tenant, quote(), campaign("C-1"), FIRST_PAYMENT)
+
+    assert "S/ 1,455.23" in text
+    assert "70 %" in text
+    assert "3 cuotas" in text
+    assert "S/ 485.08" in text
+    assert "S/ 485.07" in text
+    assert "15 de diciembre de 2026" in text
+    for method in tenant.payment_methods:
+        assert method.name in text
+    assert text.endswith("¿Confirmas la negociación? Responde «sí» para registrarla.")
+    assert "usted" not in text.lower()
+
+
+def test_summary_comes_in_three_blocks(tenant: Tenant) -> None:
+    text = replies.agreement_summary(tenant, quote(), campaign("C-1"), FIRST_PAYMENT)
+
+    plan, where, question = text.split("\n\n")
+    assert plan.startswith("Este es el resumen de tu negociación:")
+    assert "S/ 1,455.23" in plan and "S/ 485.08" in plan and "15 de diciembre de 2026" in plan
+    assert where.startswith("Dónde pagar:")
+    for method in tenant.payment_methods:
+        assert method.name in where
+    assert question == "¿Confirmas la negociación? Responde «sí» para registrarla."
+
+
+def test_equal_installments_are_said_once(tenant: Tenant) -> None:
+    even = quote(amount="1500.00", monthly="500.00", last="500.00")
+
+    text = replies.agreement_summary(tenant, even, campaign("C-1"), FIRST_PAYMENT)
+
+    assert "3 cuotas" in text
+    assert "S/ 500.00" in text
+    assert "última" not in text
+
+
+def test_single_payment_does_not_talk_about_installments(tenant: Tenant) -> None:
+    single = quote(installments=1, monthly="1455.23", last="1455.23")
+
+    text = replies.agreement_summary(tenant, single, campaign("C-1"), FIRST_PAYMENT)
+
+    assert "un solo pago" in text
+    assert "S/ 1,455.23" in text
+    assert "cuota" not in text
+
+
+def test_dollar_debts_use_the_dollar_sign(tenant: Tenant) -> None:
+    in_dollars = quote(currency=Currency.USD)
+
+    text = replies.agreement_summary(tenant, in_dollars, campaign("C-1"), FIRST_PAYMENT)
+
+    assert "US$ 1,455.23" in text
+    assert "S/" not in text

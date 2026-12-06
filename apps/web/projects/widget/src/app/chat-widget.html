@@ -115,11 +115,18 @@
                 <p class="self-center px-4 text-center text-xs text-text-muted">{{ entry.text }}</p>
               }
               @default {
-                <p
-                  class="max-w-[85%] self-start rounded-2xl bg-surface px-3 py-2 text-base whitespace-pre-line text-text"
-                >
-                  <span class="sr-only">{{ assistantName() }}: </span>{{ entry.text }}
-                </p>
+                <!-- One bubble per paragraph; the screen reader hears the name once. -->
+                @for (paragraph of paragraphs(entry.text); track $index; let first = $first) {
+                  <p
+                    class="max-w-[85%] self-start rounded-2xl bg-surface px-3 py-2 text-base whitespace-pre-line text-text"
+                    data-author="bot"
+                  >
+                    @if (first) {
+                      <span class="sr-only">{{ assistantName() }}: </span>
+                    }
+                    {{ paragraph }}
+                  </p>
+                }
               }
             }
           }

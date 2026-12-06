@@ -121,6 +121,52 @@ describe('ChatWidget', () => {
     expect(root.textContent).toContain('Clara está escribiendo…');
   });
 
+  it('shows the customer bubble and the typing notice before the answer, and drops it on failure', async () => {
+    let fail!: () => void;
+    chat.send.mockImplementation(
+      (text: string) =>
+        new Promise<boolean>((resolve) => {
+          chat.entries.set([{ seq: null, author: 'CUSTOMER', text, pending: true }]);
+          chat.sending.set(true);
+          fail = () => {
+            chat.entries.set([]);
+            chat.sending.set(false);
+            resolve(false);
+          };
+        }),
+    );
+    await openPanel();
+    await type('¿Cómo pago?');
+
+    query('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    const log = query('[role="log"]')!;
+    expect(log.textContent).toContain('¿Cómo pago?');
+    expect(log.textContent).toContain('Clara está escribiendo…');
+
+    fail();
+    await fixture.whenStable();
+    expect(log.textContent).not.toContain('¿Cómo pago?');
+    expect(query<HTMLTextAreaElement>('textarea')!.value).toBe('¿Cómo pago?');
+  });
+
+  it("splits Cléo's paragraphs into bubbles, but not the advisor's", async () => {
+    chat.entries.set([
+      { seq: 1, author: 'BOT', text: 'Uno\n\nDos\n\n\nTres' },
+      { seq: 2, author: 'ADVISOR', text: 'Hola\n\nte ayudo', advisor_name: 'Lucía' },
+    ]);
+    await openPanel();
+
+    const bubbles = Array.from(root.querySelectorAll('[data-author="bot"]'));
+    expect(bubbles.map((b) => b.textContent?.replace('Clara:', '').trim())).toEqual([
+      'Uno',
+      'Dos',
+      'Tres',
+    ]);
+    expect(bubbles.map((b) => b.querySelector('.sr-only') !== null)).toEqual([true, false, false]);
+    expect(root.querySelectorAll('[data-author="advisor"]').length).toBe(1);
+  });
+
   it('keeps the text when the message could not be sent', async () => {
     chat.send.mockImplementation(async () => {
       chat.error.set('No pudimos enviar tu mensaje. Inténtalo de nuevo en unos minutos.');

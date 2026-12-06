@@ -62,11 +62,15 @@ La API pública SHALL guardar el mensaje del cliente y devolver los mensajes cre
 - **THEN** la API responde 409 `{"detail": "Esta conversación terminó."}`, no guarda el mensaje y el widget abre una conversación nueva
 
 ### Requirement: Respuesta provisional del bot
-Mientras el agente de IA no esté conectado, la respuesta del bot SHALL ser un texto fijo que presente al asistente con el nombre configurado por la empresa, diga que todavía está aprendiendo a responder y ofrezca «Hablar con una persona». MUST NOT incluir montos ni datos del cliente.
+Mientras el workflow PÚBLICO no esté conectado, la respuesta del bot a un mensaje **sin sesión** SHALL ser un texto fijo que presente al asistente con el nombre configurado por la empresa, diga que todavía está aprendiendo a responder y ofrezca «Hablar con una persona». MUST NOT incluir montos ni datos del cliente. Un mensaje con sesión lo responde el agente CLIENTE (capacidad `client-agent`).
 
 #### Scenario: Primer mensaje
-- **WHEN** el cliente de "Cobranzas Demo" escribe «hola»
+- **WHEN** un visitante sin sesión de "Cobranzas Demo" escribe «hola»
 - **THEN** el bot responde presentándose con el nombre de asistente de la empresa y ofreciendo «Hablar con una persona»
+
+#### Scenario: Mensaje con sesión
+- **WHEN** un cliente con un token de identidad válido escribe «hola»
+- **THEN** responde el agente CLIENTE, no el texto fijo
 
 ### Requirement: Mensajes ordenados y sin duplicados
 Cada mensaje MUST tener un `seq` único y consecutivo dentro de su hilo, asignado por la base aunque escriban a la vez el cliente, el bot y el asesor. La lectura SHALL aceptar `after_seq` y devolver el modo del hilo y solo los mensajes posteriores, en orden.

@@ -98,6 +98,8 @@ Solo para comunicar estado, nunca como decoración. Siempre acompañados de text
 | Asesor humano | `accent-soft` | `on-accent-soft` | Izquierda, con la etiqueta «Asesor · {nombre}» |
 | Sistema («Un asesor continuará este chat…») | Sin fondo | `text-muted`, centrado | Centro |
 
+Un mensaje de Cléo con varios párrafos (separados por una línea en blanco) se muestra en una burbuja por párrafo, para que las respuestas largas, como el resumen de un acuerdo, se lean en el celular. Los mensajes del asesor y del sistema no se parten.
+
 **El cliente siempre sabe si le responde Cléo o una persona**: la burbuja del asesor tiene otro color y una etiqueta. Es una regla de transparencia, no solo estética.
 
 ### 5.2 Botones

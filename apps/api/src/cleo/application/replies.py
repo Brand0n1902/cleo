@@ -1,5 +1,12 @@
-"""Fixed replies (informal "tú", no amounts) for the paths that must not depend on the LLM."""
+"""Fixed replies (informal "tú") for the paths that must not depend on the LLM.
 
+Only agreement_summary shows amounts, and they come untouched from the company's quote.
+"""
+
+from datetime import date
+from decimal import Decimal
+
+from cleo.domain.collections import AgreementQuote, Campaign, Currency
 from cleo.domain.tenant import BusinessHours, Tenant
 
 _DAYS = {
@@ -66,6 +73,14 @@ def live_handoff() -> str:
     return "Un asesor continuará este chat en unos minutos."
 
 
+def escalation_intro(tenant: Tenant) -> str:
+    """What Cléo says before the handoff notice when the agent decides to hand over the chat."""
+    return (
+        "Entiendo. Para ayudarte mejor, te paso con una persona del equipo de "
+        f"{tenant.display_name}."
+    )
+
+
 def callback(tenant: Tenant, channel: str) -> str:
     hours = business_hours_text(tenant.support.business_hours)
     return f"Te contactaremos por {channel} {hours}."
@@ -83,3 +98,59 @@ def judicial(tenant: Tenant) -> str:
         "Tu deuda está en proceso judicial, así que no puedo negociarla por aquí. La atiende "
         f"nuestra área legal: {tenant.support.judicial_contact}."
     )
+
+
+_CURRENCY_SYMBOLS = {Currency.PEN: "S/", Currency.USD: "US$"}
+_MONTHS = (
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+)
+
+
+def money(currency: Currency, amount: Decimal) -> str:
+    """'S/ 1,455.23': the format the output guardrail reads back."""
+    return f"{_CURRENCY_SYMBOLS[currency]} {amount:,.2f}"
+
+
+def _installments_text(quote: AgreementQuote) -> str:
+    if quote.installments == 1:
+        return "En un solo pago"
+    monthly = money(quote.currency, quote.monthly_amount)
+    if quote.monthly_amount == quote.last_installment_amount:
+        return f"{quote.installments} cuotas mensuales de {monthly}"
+    last = money(quote.currency, quote.last_installment_amount)
+    return (
+        f"{quote.installments} cuotas mensuales: {quote.installments - 1} de {monthly} "
+        f"y la última de {last}"
+    )
+
+
+def agreement_summary(
+    tenant: Tenant, quote: AgreementQuote, campaign: Campaign, first_payment_date: date
+) -> str:
+    """The plan the customer must confirm before registering it (rule C8).
+
+    Built by code, never by the LLM: every amount comes as is from the company's quote.
+    """
+    day = first_payment_date
+    discount = f"{campaign.discount_percent.normalize():f}"
+    plan = [
+        "Este es el resumen de tu negociación:",
+        f"• Monto a pagar: {money(quote.currency, quote.amount)} ({discount} % de descuento)",
+        f"• {_installments_text(quote)}",
+        f"• Primer pago: {day.day} de {_MONTHS[day.month - 1]} de {day.year}",
+    ]
+    where = ["Dónde pagar:", *(f"• {m.name}: {m.how}" for m in tenant.payment_methods)]
+    question = "¿Confirmas la negociación? Responde «sí» para registrarla."
+    # Blank lines split the summary into three bubbles in the widget.
+    return "\n\n".join(["\n".join(plan), "\n".join(where), question])

@@ -10,7 +10,7 @@ El M2 avanza por **dos carriles en paralelo**:
 
 | Carril | Qué | Quién |
 |---|---|---|
-| **IA** | Agente CLIENTE, memoria, guardrails en el flujo, dispatcher y workflow PÚBLICO, derivación | El usuario con el asistente (la IA se construye con el usuario) |
+| **IA** | Agente CLIENTE, memoria, guardrails en el flujo, dispatcher y workflow PÚBLICO, derivación | El asistente escribe el código; el usuario decide el diseño y revisa las piezas clave (método *predecir → leer → explicar*) |
 | **Plataforma** | Modelo de datos, acceso y roles, configuración de la empresa, integraciones, bandeja del asesor, dashboard, usuarios y empresas, widget | El asistente, con varios agentes en paralelo |
 
 - La IA es lo que más pesa en la rúbrica y es donde están las incógnitas.
@@ -46,8 +46,8 @@ P1 y P2 van en serie. De P3 a P8 se construyen en paralelo con contratos fijados
 
 | Paso | Qué se construye | Estimación |
 |---|---|---|
-| 1 | **Agente CLIENTE** con `create_agent` (`gpt-4o-mini` vía `init_chat_model`) y sus tools sobre las funciones de `application/`: `get_debts`, `get_campaigns`, `get_cna_status`, `quote_agreement`, `register_agreement` (con confirmación explícita). **LangSmith** desde el inicio. Se prueba desde el widget. | 3–4 h |
-| 2 | **Memoria:** checkpointer de LangGraph en Postgres por `thread_id` + resumen (middleware). | 1,5–2 h |
+| 1 | **Agente CLIENTE** con `create_agent` (`gpt-4o-mini` vía `init_chat_model`) y sus tools sobre las funciones de `application/`: `get_debts`, `get_campaigns`, `get_cna_status`, `quote_agreement`, `register_agreement` (con confirmación explícita). **Checkpointer de LangGraph en Postgres** por `thread_id`, adelantado del paso 2 porque la pausa de la confirmación lo necesita. **LangSmith** desde el inicio. Se prueba desde el widget. | 3–4 h |
+| 2 | **Memoria:** resumen de la conversación (middleware). El checkpointer ya llega con el paso 1. | 1–1,5 h |
 | 3 | **Rodear el agente:** guardrail de entrada → enmascarado con la bóveda → agente → guardrail de salida → un reintento → fallback → rehidratación. | 2–3 h |
 | 4 | **Dispatcher + workflow PÚBLICO:** clasificar → FAQ (desde la base) / «inicia sesión» / fuera de dominio / derivar. | 2,5–3,5 h |
 | 5 | **`escalate_to_human`** como tool. Antes, sacar a una función la derivación que hoy vive dentro del router (`api/routers/chat.py: request_person`), para que la usen el botón «Hablar con una persona» y la tool. | 1–1,5 h |
@@ -62,7 +62,7 @@ P1 y P2 van en serie. De P3 a P8 se construyen en paralelo con contratos fijados
 - Ya decidido, no es riesgo: en el M2 no hay SSE. El widget recibe la respuesta en el POST y consulta los mensajes nuevos cada pocos segundos (`propuesta_arquitectura.md`).
 
 **Si falta tiempo, se recorta en este orden** sin romper la demo (§6):
-1. Memoria solo con el checkpointer, sin resumen.
+1. Memoria sin resumen (solo el checkpointer del paso 1).
 2. Workflow PÚBLICO con dos ramas: FAQ y derivar.
 3. Se mantienen siempre los pasos 1, 3, 5 y 6.
 
@@ -104,11 +104,11 @@ P1 y P2 van en serie. De P3 a P8 se construyen en paralelo con contratos fijados
 | OpenSpec de la base y la plataforma archivado | ✅ |
 | Preparación de la IA (dependencias y `.env` único) | ✅ |
 | Recursos de marca dentro de la web (`brand-assets-in-web`) | ✅ |
-| IA 1. Agente CLIENTE + tools + LangSmith | ⬜ |
+| IA 1. Agente CLIENTE + tools + LangSmith | ✅ |
 | IA 2. Memoria | ⬜ |
 | IA 3. Guardrails y privacidad en el flujo | ⬜ |
 | IA 4. Dispatcher + workflow PÚBLICO | ⬜ |
-| IA 5. `escalate_to_human` | ⬜ |
+| IA 5. `escalate_to_human` | ✅ |
 | IA 6. `bot_reply` conectado | ⬜ |
 | OpenSpec de la IA archivado | ⬜ |
 | Diagrama | ⬜ |

@@ -3,8 +3,10 @@
 The database work lives in infrastructure/conversations.py; the routers combine both.
 """
 
+import re
+import unicodedata
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -35,11 +37,11 @@ class ChatMessage:
 
 
 async def bot_reply(tenant: Tenant, thread_id: UUID, customer_ref: str | None, text: str) -> str:
-    """What Cléo answers to a customer message while the thread is in BOT mode.
+    """What Cléo answers at the PÚBLICO level (no session) while the thread is in BOT mode.
 
-    Connection point for the AI: the dispatcher, the PÚBLICO workflow and the CLIENTE agent
-    (built with the user, docs/plan_m2.md) replace this fixed text. `text` is already masked;
-    `customer_ref` comes only from a valid identity token (None = PÚBLICO level).
+    With a session the CLIENTE agent answers instead (api/routers/chat.py). The dispatcher and
+    the PÚBLICO workflow (docs/plan_m2.md, step 4) replace this fixed text. `text` is already
+    masked; `customer_ref` is None here until the dispatcher takes over.
     """
     return (
         f"Hola, soy {tenant.assistant_name}, asistente virtual de {tenant.display_name}. "
@@ -84,6 +86,12 @@ def callback_channel(tenant: Tenant) -> str:
     return "teléfono" if support.phone else "correo"
 
 
+def local_today(tenant: Tenant, now: datetime) -> date:
+    """Today's date where the company works: at 20:00 in Lima the server (UTC) is already on
+    tomorrow."""
+    return now.astimezone(ZoneInfo(tenant.timezone)).date()
+
+
 def start_of_day(tenant: Tenant, now: datetime) -> datetime:
     """Midnight of today in the company's time zone ("cerrados hoy")."""
     return now.astimezone(ZoneInfo(tenant.timezone)).replace(
@@ -108,6 +116,38 @@ def returned_to_bot(tenant: Tenant) -> str:
 
 def conversation_closed() -> str:
     return "La conversación terminó. Si necesitas algo más, escríbenos por aquí."
+
+
+def _normalize(text: str) -> str:
+    """Lowercase words without accents, punctuation or repeated letters: "¡Sííí!" -> "si"."""
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    no_accents = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+    words_only = re.sub(r"[^\w\s]", " ", no_accents)
+    return re.sub(r"(.)\1+", r"\1", words_only)
+
+
+# Words that say yes, and harmless words that may go with them ("claro que sí").
+_YES_WORDS = frozenset(
+    _normalize(
+        "si sip claro confirmo acepto acuerdo dale ok okey oki listo correcto perfecto "
+        "vale ya supuesto bien"
+    ).split()
+)
+_FILLER_WORDS = frozenset(_normalize("de por que quiero lo esta").split())
+
+
+def is_confirmation(text: str) -> bool:
+    """True only when the customer clearly says yes to the agreement summary.
+
+    Spelling does not matter (case, accents, punctuation, repeated letters); words do: every
+    word must be a yes or a filler, with at least one yes. A question never confirms. When in
+    doubt it is False: Cléo asks again rather than register an agreement nobody wanted.
+    """
+    if "?" in text or "¿" in text:
+        return False
+    words = _normalize(text).split()
+    allowed = _YES_WORDS | _FILLER_WORDS
+    return any(w in _YES_WORDS for w in words) and all(w in allowed for w in words)
 
 
 async def mask_text(vault: VaultRepository, thread_id: UUID, text: str) -> str:

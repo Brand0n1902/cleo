@@ -25,7 +25,7 @@
 
 | # | P | Duda | Supuesto | Respuesta |
 |---|---|---|---|---|
-| H1 | 🟢 | Tiempo máximo de espera para la derivación en vivo | 5 minutos (configurable por empresa) | |
+| H1 | 🟢 | Tiempo máximo de espera para la derivación en vivo | 5 minutos (configurable por empresa) | **Limitación del M2 (2026-12-06):** no está implementado. Una derivación `LIVE` espera hasta que un asesor la tome, aunque el asesor marcado «disponible» no esté atendiendo. Pendiente: pasarla a pedido de contacto si nadie la toma en N minutos. |
 | H2 | 🟡 | Roles en el M2 | Owner (equipo de Cléo), administrador, supervisor y asesor | ✅ Los cuatro (2026-12-04) |
 | H3 | 🟡 | ¿Notificaciones push en el M2? | No: aviso dentro de la plataforma (contador de la bandeja). Push en el proyecto final. | ✅ Proyecto final |
 | H6 | 🟡 | Funciones de la plataforma en el M2 | Tabla de `producto.md` §4.2 | ✅ Aprobada. Resumen del día y monitor de Cléo, para el proyecto final. Resultados al cerrar: los cuatro propuestos. |
@@ -54,6 +54,7 @@
 |---|---|---|---|---|
 | S1 | 🟢 | Contenido de la FAQ de "Cobranzas Demo" | La redacta el asistente (10–15 preguntas ficticias) y la validas | |
 | S2 | 🟢 | Datos de contacto y medios de pago de "Cobranzas Demo" | Ficticios, con dominios `.example` | |
+| S3 | 🟢 | ¿La demo debería mostrar descuentos distintos según el tipo de cliente (segmento)? Hoy las campañas van por deuda y el contrato no tiene segmentos. | No en el M2. Si se hace, solo cambian los datos de `sandbox/demo-api` (la empresa decide por dentro qué campañas da a cada deuda); el contrato y la IA no cambian. Pendiente de revisar (2026-12-05). | |
 
 ## 7. Higiene del repo
 

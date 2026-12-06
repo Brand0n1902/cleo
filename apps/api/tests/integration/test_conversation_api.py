@@ -4,6 +4,7 @@ Requests go through the real app in the test's event loop; all database work is 
 The vault is in memory so nothing outlives the test.
 """
 
+import itertools
 import os
 import uuid
 from collections.abc import AsyncIterator
@@ -14,25 +15,30 @@ import httpx
 import jwt
 import pytest
 from fastapi import FastAPI
+from langchain_core.messages import AIMessage
+from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from cleo.api.app import create_app
 from cleo.api.deps import SESSION_COOKIE, get_session
+from cleo.api.routers import chat as chat_router
 from cleo.api.routers import inbox
-from cleo.api.routers.chat import get_vault
+from cleo.api.routers.chat import AgentDeps, get_agent_deps, get_vault
 from cleo.application.accounts import issue_session_token
 from cleo.application.errors import CompanyUnavailable
+from cleo.application.integrations import TOOLS
 from cleo.domain.collections import CnaKind, CnaStatus
 from cleo.domain.tenant import Tenant
 from cleo.infrastructure.connectors.in_memory import InMemoryCompany
 from cleo.infrastructure.settings import get_settings
 from cleo.infrastructure.vault import InMemoryVaultRepository
-from tests.factories import campaign, debt
+from tests.factories import FakeModel, calls, campaign, debt, model
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 pytestmark = pytest.mark.skipif(not TEST_DATABASE_URL, reason="TEST_DATABASE_URL is not set")
 SECRET = "test-identity-secret-0123456789abcdef"
+AGENT_TEXT = "Respuesta del agente."
 
 
 @pytest.fixture
@@ -49,15 +55,23 @@ async def session() -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
-async def client(session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
+def agent_model() -> FakeModel:
+    """The CLIENTE agent's model: tests never reach OpenAI. Override it to script a turn."""
+    return FakeModel(messages=itertools.repeat(AIMessage(AGENT_TEXT)))
+
+
+@pytest.fixture
+async def client(session: AsyncSession, agent_model: FakeModel) -> AsyncIterator[httpx.AsyncClient]:
     app: FastAPI = create_app()
     vault = InMemoryVaultRepository()
+    agent = AgentDeps(InMemorySaver(), agent_model)
 
     async def same_session() -> AsyncIterator[AsyncSession]:
         yield session
 
     app.dependency_overrides[get_session] = same_session
     app.dependency_overrides[get_vault] = lambda: vault
+    app.dependency_overrides[get_agent_deps] = lambda: agent
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as http:
         yield http
@@ -202,6 +216,90 @@ async def test_bot_answers_in_bot_mode(client: httpx.AsyncClient, slug: str) -> 
     assert "Clara" in messages[1]["text"]
     assert "Hablar con una persona" in messages[1]["text"]
     assert set(messages[0]) == {"seq", "author", "text", "created_at", "advisor_name"}
+
+
+class DownCompany(InMemoryCompany):
+    """A company with every API configured that does not answer."""
+
+    @property
+    def available_tools(self) -> frozenset[str]:
+        return frozenset(TOOLS)
+
+    async def list_debts(self, customer_ref: str) -> list[Any]:
+        raise CompanyUnavailable
+
+
+async def test_with_a_session_the_client_agent_answers(
+    client: httpx.AsyncClient, slug: str
+) -> None:
+    token = identity(slug)
+    thread_id = await open_thread(client, slug, token)
+
+    messages = (await say(client, thread_id, "¿cuánto debo?", identity_token=token)).json()
+
+    assert [(m["author"], m["text"]) for m in messages["messages"]] == [
+        ("CUSTOMER", "¿cuánto debo?"),
+        ("BOT", AGENT_TEXT),
+    ]
+
+
+@pytest.mark.parametrize("agent_model", [model(calls("get_debts"))])
+async def test_with_the_company_down_the_agent_turn_ends_in_the_fallback(
+    client: httpx.AsyncClient, slug: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def down_client(session: AsyncSession, tenant: Tenant) -> DownCompany:
+        return DownCompany()
+
+    monkeypatch.setattr(chat_router, "build_company_client", down_client)
+    token = identity(slug)
+    thread_id = await open_thread(client, slug, token)
+
+    messages = (await say(client, thread_id, "¿cuánto debo?", identity_token=token)).json()
+
+    answer = messages["messages"][-1]
+    assert answer["author"] == "BOT"
+    assert answer["text"].startswith("En este momento no puedo consultar tu información.")
+
+
+ESCALATE = {"reason": "El cliente disputa la deuda"}
+
+
+@pytest.mark.parametrize(
+    "agent_model",
+    [FakeModel(messages=(calls("escalate_to_human", ESCALATE) for _ in itertools.count()))],
+)
+async def test_the_agent_hands_over_with_fixed_texts_and_only_once(
+    client: httpx.AsyncClient, session: AsyncSession, slug: str
+) -> None:
+    await make_user(session, await tenant_id_of(session, slug), "ADVISOR", available=True)
+    token = identity(slug)
+    thread_id = await open_thread(client, slug, token)
+
+    messages = (await say(client, thread_id, "esa deuda no es mía", identity_token=token)).json()
+    read = (await client.get(f"/api/chat/threads/{thread_id}/messages")).json()
+
+    first = [(m["author"], m["text"]) for m in messages["messages"]]
+    assert first == [
+        ("CUSTOMER", "esa deuda no es mía"),
+        (
+            "BOT",
+            "Entiendo. Para ayudarte mejor, te paso con una persona del equipo de Empresa Chat.",
+        ),
+        ("SYSTEM", "Un asesor continuará este chat en unos minutos."),
+    ]
+    assert read["mode"] == "ADVISOR"
+    handoffs = "SELECT reason FROM cleo.handoffs WHERE thread_id = :id"
+    reasons = (await session.execute(text(handoffs), {"id": thread_id})).scalars().all()
+    assert reasons == ["El cliente disputa la deuda"]
+
+    # A thread that went back to the bot with its handoff still open: no second handoff.
+    await session.execute(
+        text("UPDATE cleo.threads SET mode = 'BOT' WHERE id = :id"), {"id": thread_id}
+    )
+    again = (await say(client, thread_id, "¿hola?", identity_token=token)).json()
+
+    assert [(m["author"], m["text"]) for m in again["messages"]][1:] == first[1:]
+    assert (await session.execute(text(handoffs), {"id": thread_id})).scalars().all() == reasons
 
 
 async def test_signing_in_mid_conversation_links_the_customer(

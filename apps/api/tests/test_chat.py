@@ -1,9 +1,10 @@
 """Conversation rules that need no database: identity token, handoff kind, labels, privacy."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
 import jwt
+import pytest
 
 from cleo.application import chat
 from cleo.infrastructure.vault import InMemoryVaultRepository
@@ -82,7 +83,7 @@ def test_customer_label_never_shows_more_than_a_short_reference() -> None:
     assert chat.customer_label("7f3c2a9e-1b2d-4c5e-9f00-ab12cd34ef56") == "Cliente ···34ef56"
 
 
-async def test_bot_reply_introduces_the_assistant_and_offers_a_person() -> None:
+async def test_public_bot_reply_introduces_the_assistant_and_offers_a_person() -> None:
     answer = await chat.bot_reply(TENANT, uuid4(), None, "hola")
     assert TENANT.assistant_name in answer
     assert "Hablar con una persona" in answer
@@ -100,3 +101,58 @@ async def test_text_is_stored_masked_and_read_back_rehydrated() -> None:
     assert masked == "mi DNI es [DNI_1]"
     assert again == "repito: DNI [DNI_1]"
     assert rehydrated.text == "mi DNI es 45879632"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "sí",
+        "Si",  # no accent, capital letter: how people type on the phone
+        "SÍ!",
+        "¡Sí!",
+        "  sí.  ",
+        "confirmo",
+        "acepto",
+        "De  acuerdo",  # extra inner space
+        "dale",
+        "OK",
+        "siii",  # repeated letters
+        "daleee",
+        "sí quiero",  # every word is affirmative or a harmless filler
+        "sí, acepto",
+        "claro que sí",
+        "por supuesto",
+        "sí, está bien",
+        "ya, dale",  # "ya" is a common yes in Peru
+    ],
+)
+def test_a_clear_yes_confirms_the_agreement(text: str) -> None:
+    assert chat.is_confirmation(text) is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "no",
+        "sí, pero en 6 cuotas",  # a yes with a condition is a new request
+        "si me rebajan más, sí",  # "si" as "if", not as "yes"
+        "si quiero 6 cuotas",  # asks for another plan
+        "sí, no sé",
+        "¿sí?",  # a question, not an answer
+        "de",  # only fillers, no affirmative word
+        "quiero",
+        "confimo",  # misspelled words are not guessed: Cléo asks again
+        "mejor otro día",
+        "",
+        "   ",
+    ],
+)
+def test_anything_else_does_not_confirm(text: str) -> None:
+    assert chat.is_confirmation(text) is False
+
+
+def test_today_is_the_company_day_not_the_server_day() -> None:
+    # 01:00 UTC on Dec 6 is still 20:00 on Dec 5 in Lima.
+    now = datetime(2026, 12, 6, 1, 0, tzinfo=UTC)
+
+    assert chat.local_today(demo_tenant(), now) == date(2026, 12, 5)

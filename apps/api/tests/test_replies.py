@@ -1,12 +1,12 @@
 import re
-from datetime import date
+from datetime import date, time
 from decimal import Decimal
 
 import pytest
 
 from cleo.application import replies
 from cleo.domain.collections import AgreementQuote, Currency
-from cleo.domain.tenant import Tenant
+from cleo.domain.tenant import BusinessHours, DayHours, Tenant
 from tests.factories import campaign, demo_tenant
 
 AMOUNT = re.compile(r"(S/|US\$)\s?\d")
@@ -46,8 +46,41 @@ def test_judicial_includes_the_judicial_contact(tenant: Tenant) -> None:
 def test_business_hours_are_written_from_the_configuration(tenant: Tenant) -> None:
     hours = replies.business_hours_text(tenant.support.business_hours)
 
-    assert hours == "de lunes a viernes, de 9:00 a 18:30"
-    assert hours in replies.callback(tenant, "WhatsApp")
+    assert hours == "de lunes a viernes, de 9:00 a 18:30, y el sábado, de 9:00 a 13:00"
+    assert replies.callback(tenant, "WhatsApp") == (
+        "Te contactaremos por WhatsApp de lunes a viernes, de 9:00 a 18:30, y el sábado, "
+        "de 9:00 a 13:00."
+    )
+
+
+def hours_of(*days: tuple[str, str, str]) -> BusinessHours:
+    return BusinessHours(
+        days=tuple(
+            DayHours(day=d, opens=time.fromisoformat(o), closes=time.fromisoformat(c))
+            for d, o, c in days
+        )
+    )
+
+
+def test_one_group_of_days_with_the_same_hours() -> None:
+    weekdays = hours_of(*((d, "09:00", "18:00") for d in ("MON", "TUE", "WED", "THU", "FRI")))
+    assert replies.business_hours_text(weekdays) == "de lunes a viernes, de 9:00 a 18:00"
+
+
+def test_separate_days_are_written_one_by_one() -> None:
+    hours = hours_of(
+        ("MON", "09:00", "13:00"), ("WED", "09:00", "13:00"), ("FRI", "15:00", "18:00")
+    )
+    assert replies.business_hours_text(hours) == (
+        "el lunes, de 9:00 a 13:00, el miércoles, de 9:00 a 13:00, y el viernes, de 15:00 a 18:00"
+    )
+
+
+def test_public_texts_name_the_company(tenant: Tenant) -> None:
+    assert tenant.assistant_name in replies.greeting(tenant)
+    assert tenant.display_name in replies.greeting(tenant)
+    assert tenant.display_name in replies.no_faq_match(tenant)
+    assert "Hablar con una persona" in replies.no_faq_match(tenant)
 
 
 def test_every_reply_is_informal_and_without_amounts(tenant: Tenant) -> None:
@@ -57,6 +90,8 @@ def test_every_reply_is_informal_and_without_amounts(tenant: Tenant) -> None:
         replies.manipulation(),
         replies.out_of_domain(tenant),
         replies.login_required(tenant),
+        replies.greeting(tenant),
+        replies.no_faq_match(tenant),
         replies.safe_response(tenant),
         replies.fallback(tenant),
         replies.live_handoff(),

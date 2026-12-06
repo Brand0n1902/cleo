@@ -70,16 +70,20 @@ Mensaje del widget (tenant, thread_id, texto, token?)
    - ¿la conversación está en modo ASESOR? → el mensaje va a la plataforma, no al bot
    - ¿token válido? → nivel CLIENTE con su customer_ref · si no → nivel PÚBLICO
   │
-  ├── PÚBLICO ─► ③A Workflow
-  │       Clasificar intención (LLM barato, salida estructurada Pydantic)
-  │         ├─ info_general → responder desde la FAQ de la empresa
-  │         ├─ consulta_personal → "Inicia sesión en la web de {empresa}" (respuesta fija)
-  │         ├─ fuera_de_dominio → respuesta fija
-  │         └─ sin_coincidencia / pide humano → ⑥ derivación
+  ├── PÚBLICO ─► ③A Workflow (agent/public_workflow.py): una llamada al LLM solo para clasificar
+  │       (salida estructurada Pydantic, con las preguntas de la FAQ numeradas, sin respuestas)
+  │         ├─ GREETING → presentación fija
+  │         ├─ FAQ → la respuesta de la empresa tal cual · sin pregunta que coincida → texto fijo
+  │         │        que ofrece «Hablar con una persona» (no deriva solo)
+  │         ├─ PERSONAL → "Inicia sesión en la web de {empresa}" (respuesta fija)
+  │         ├─ OUT_OF_DOMAIN → respuesta fija
+  │         └─ HUMAN (pide persona, reclama, insulta) → ⑥ derivación
+  │       Ningún texto lo escribe el modelo: no necesita guardrail de salida. Sin memoria entre mensajes.
   │
   └── CLIENTE ─► ③B Agente ReAct (create_agent), hereda el nivel PÚBLICO
           contexto: tenant + customer_ref inyectados (ToolRuntime), nunca del texto
-          tools PÚBLICO:  search_faq(question) · escalate_to_human(reason)
+          tools PÚBLICO:  escalate_to_human(reason) · search_faq(question) (pendiente: el agente
+                          todavía no consulta la FAQ)
           tools CLIENTE (solo las que la empresa configuró):
             get_debts() · get_campaigns(debt_id) · get_cna_status()
             quote_agreement(debt_id, campaign_id, installments)
@@ -102,7 +106,7 @@ Respuesta al widget (SSE: eventos de progreso + mensaje final completo)
 Transversal: ⑧ LangSmith (trazas con tags por ruta y por empresa, datos enmascarados)
 ```
 
-- Ambos niveles leen la FAQ de la empresa con una sola función, `search_faq()`.
+- El workflow lee la FAQ de la empresa con `infrastructure/tenants.get_faq` (se la pasa el router). Que el agente CLIENTE también la consulte (`search_faq`) queda pendiente.
 - El agente solo recibe las tools de los tipos que la empresa configuró: si no tiene constancias, `get_cna_status` no existe para él.
 - `register_agreement` muestra el resumen, espera el "sí" explícito y envía la clave de idempotencia (`concurrencia_y_escalabilidad.md`).
 

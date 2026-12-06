@@ -11,9 +11,11 @@ const PROFILE: CompanyProfile = {
   assistant_name: 'Cléo',
   chat_color: '#1D4ED8',
   timezone: 'America/Lima',
-  business_days: ['MON', 'TUE'],
-  opens_at: '09:00:00',
-  closes_at: '18:30:00',
+  business_hours: ['MON', 'TUE', 'WED', 'THU', 'FRI'].map((day) => ({
+    day: day as CompanyProfile['business_hours'][number]['day'],
+    opens: '09:00:00',
+    closes: '18:30:00',
+  })),
   phone: '',
   whatsapp: '',
   email: '',
@@ -85,7 +87,41 @@ describe('ProfileForm', () => {
 
     const sent = saveProfile.mock.calls[0][0];
     expect(sent.slug).toBeUndefined();
-    expect(sent.opens_at).toBe('09:00');
+    expect(sent.business_hours[0]).toEqual({ day: 'MON', opens: '09:00', closes: '18:30' });
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Cambios guardados');
+  });
+
+  it('turning Saturday on copies Friday and saves its own closing time', async () => {
+    const { fixture, element } = await render();
+    const saturday = () => element.querySelector<HTMLElement>('[data-testid="day-SAT"]')!;
+
+    saturday().querySelector('button')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges(); // renders Saturday's inputs
+    await fixture.whenStable(); // ngModel writes their values one tick later
+    const [, closes] = saturday().querySelectorAll<HTMLInputElement>('input[type="time"]');
+    expect(closes.value).toBe('18:30');
+    closes.value = '13:00';
+    closes.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    element.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    const sent = saveProfile.mock.calls[0][0];
+    expect(sent.business_hours.map((h: { day: string }) => h.day)).toEqual([
+      'MON',
+      'TUE',
+      'WED',
+      'THU',
+      'FRI',
+      'SAT',
+    ]);
+    expect(sent.business_hours[5]).toEqual({ day: 'SAT', opens: '09:00', closes: '13:00' });
+  });
+
+  it('a day without service says so', async () => {
+    const { element } = await render();
+
+    expect(element.querySelector('[data-testid="day-SUN"]')?.textContent).toContain('Sin atención');
   });
 });

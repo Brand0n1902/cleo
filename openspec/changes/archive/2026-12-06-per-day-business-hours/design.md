@@ -67,7 +67,7 @@ Así, «Te contactaremos por WhatsApp de lunes a viernes, de 9:00 a 18:30, y el 
 
 En «Horario de atención», una fila por cada día de la semana con:
 - un interruptor (atiende o no);
-- la hora de apertura y la de cierre, que solo se editan si el día está activo.
+- la hora de apertura y la de cierre si el día está activo, o «Sin atención» si no lo está.
 
 Al activar un día se copia el horario del día activo anterior (o 09:00–18:00 si no hay ninguno), para no tipear seis veces lo mismo. En el celular, cada fila ocupa el ancho y las horas van debajo del nombre del día.
 

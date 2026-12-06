@@ -233,9 +233,8 @@ async def test_seed_creates_the_demo_apis_once() -> None:
         async with sessions.begin() as s:
             await s.execute(
                 text(
-                    "INSERT INTO cleo.tenants (slug, name, assistant_name, timezone, "
-                    "business_days, opens_at, closes_at) VALUES (:s, 'Semilla', 'Cléo', "
-                    "'America/Lima', ARRAY['MON'], '09:00', '18:00')"
+                    "INSERT INTO cleo.tenants (slug, name, assistant_name, timezone) "
+                    "VALUES (:s, 'Semilla', 'Cléo', 'America/Lima')"
                 ),
                 {"s": slug},
             )

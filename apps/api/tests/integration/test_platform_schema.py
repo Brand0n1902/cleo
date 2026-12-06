@@ -49,9 +49,8 @@ async def new_tenant(db: AsyncConnection) -> uuid.UUID:
     tenant_id: uuid.UUID = await scalar(
         db,
         """
-        INSERT INTO cleo.tenants (slug, name, assistant_name, timezone, business_days,
-                                  opens_at, closes_at)
-        VALUES (:slug, 'Empresa Test', 'Cléo', 'America/Lima', ARRAY['MON'], '09:00', '18:00')
+        INSERT INTO cleo.tenants (slug, name, assistant_name, timezone)
+        VALUES (:slug, 'Empresa Test', 'Cléo', 'America/Lima')
         RETURNING id
         """,
         slug=f"test-{uuid.uuid4().hex[:8]}",

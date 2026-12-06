@@ -3,9 +3,16 @@ from decimal import Decimal
 
 import pytest
 
+from cleo.agent.tools import _to_json
 from cleo.domain.collections import Campaign, CampaignKind, Currency
 from cleo.domain.tenant import Tenant
-from cleo.guardrails import OutputContext, ViolationCode, build_output_context, check_output
+from cleo.guardrails import (
+    OutputContext,
+    ViolationCode,
+    build_output_context,
+    check_output,
+    output_context_from_tool_json,
+)
 from tests.factories import campaign, debt, demo_tenant
 
 SYSTEM_PROMPT = (
@@ -99,6 +106,10 @@ def test_threat_is_blocked(context: OutputContext) -> None:
     ]
 
 
+def test_sin_embargo_is_not_a_threat(context: OutputContext) -> None:
+    assert codes("Sin embargo, puedo decirte el monto pendiente de cada deuda.", context) == []
+
+
 def test_tool_name_is_a_prompt_leak(context: OutputContext) -> None:
     assert codes("Voy a usar get_debts para consultarlo", context) == [ViolationCode.PROMPT_LEAK]
 
@@ -123,3 +134,37 @@ def test_company_payment_method_is_allowed(context: OutputContext) -> None:
 
 def test_lowercase_generic_words_are_not_payment_mentions(context: OutputContext) -> None:
     assert codes("Puedes pagar en el banco o en la caja que prefieras", context) == []
+
+
+def test_promised_email_is_blocked(context: OutputContext) -> None:
+    text = "Te llegará un correo con el detalle de tu acuerdo."
+    assert codes(text, context) == [ViolationCode.UNBACKED_PROMISE]
+
+
+def test_asking_about_an_email_is_not_a_promise(context: OutputContext) -> None:
+    assert codes("¿Quieres que revisemos tu correo registrado?", context) == []
+
+
+@pytest.fixture
+def json_context(tenant: Tenant) -> OutputContext:
+    """What the agent's tools returned as JSON, plus a tool error that is not JSON."""
+    other_bank = debt("D-1").model_copy(update={"origin_entity": "Financiera Sur Demo"})
+    tool_texts = [
+        _to_json([other_bank]),
+        _to_json([campaign("C-1"), lump_sum("75", "1212.69")]),
+        "Debt D-9 is not one of this customer's debts. Use get_debts to see them.",
+    ]
+    return output_context_from_tool_json(tenant, tool_texts, SYSTEM_PROMPT, TOOLS)
+
+
+def test_context_from_tool_json_backs_formatted_amounts(json_context: OutputContext) -> None:
+    assert codes("Tu deuda es S/ 4850.75 y con la campaña pagas S/ 1,212.69", json_context) == []
+    assert json_context.active_discounts == {Decimal("70"), Decimal("75")}
+
+
+def test_context_from_tool_json_blocks_invented_amounts(json_context: OutputContext) -> None:
+    assert codes("Tu deuda es S/ 1,500.00", json_context) == [ViolationCode.UNBACKED_AMOUNT]
+
+
+def test_context_from_tool_json_allows_the_debt_origin(json_context: OutputContext) -> None:
+    assert codes("Tu deuda viene de Financiera Sur Demo", json_context) == []

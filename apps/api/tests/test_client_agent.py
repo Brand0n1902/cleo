@@ -9,6 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from cleo.agent.client_agent import Escalation, reply
 from cleo.agent.prompts import client_system_prompt
 from cleo.agent.tools import COMPANY_TOOLS, ClientContext, client_tools
+from cleo.application.replies import out_of_domain, safe_response
 from cleo.domain.tenant import Tenant
 from cleo.infrastructure.connectors.in_memory import InMemoryCompany
 from tests.factories import FakeModel, calls, campaign, debt, demo_tenant, model
@@ -163,3 +164,63 @@ async def test_escalating_ends_the_turn_with_the_reason(chat: Chat) -> None:
     )
 
     assert answer == Escalation("El cliente disputa la deuda")
+
+
+async def memory(chat: Chat) -> list[str]:
+    saved = await chat.saver.aget_tuple({"configurable": {"thread_id": str(chat.thread_id)}})
+    assert saved is not None
+    return [str(m.content) for m in saved.checkpoint["channel_values"]["messages"]]
+
+
+async def test_a_blocked_answer_is_retried_with_the_reason(chat: Chat) -> None:
+    scripted = model(
+        calls("get_debts"),
+        AIMessage("Tu deuda es S/ 1,500.00"),  # invented: no tool returned it
+        AIMessage("Tu deuda es S/ 4,850.75"),
+    )
+
+    answer = await chat.say("¿cuánto debo?", scripted)
+
+    assert answer == "Tu deuda es S/ 4,850.75"
+    saved = await memory(chat)
+    assert "Tu deuda es S/ 1,500.00" not in saved
+    assert any("1500.00" in m and "not shown to the customer" in m for m in saved)
+
+
+async def test_blocked_twice_ends_in_the_safe_answer(chat: Chat) -> None:
+    scripted = model(
+        calls("get_debts"),
+        AIMessage("Tu deuda es S/ 1,500.00"),
+        AIMessage("En total debes S/ 9,701.50"),  # a sum the model calculated: also blocked
+    )
+
+    answer = await chat.say("¿cuánto debo en total?", scripted)
+
+    assert answer == safe_response(chat.tenant)
+    saved = await memory(chat)
+    assert saved[-1] == safe_response(chat.tenant)
+    assert not any("1,500.00" in m or "9,701.50" in m for m in saved if "not shown" not in m)
+
+
+async def test_an_amount_from_an_earlier_turn_is_still_backed(chat: Chat) -> None:
+    await chat.say("¿cuánto debo?", model(calls("get_debts"), AIMessage("Debes S/ 4,850.75")))
+
+    answer = await chat.say("¿cuánto era?", model(AIMessage("Eran S/ 4,850.75")))
+
+    assert answer == "Eran S/ 4,850.75"
+
+
+async def test_copying_the_payment_methods_is_not_a_prompt_leak(chat: Chat) -> None:
+    how = chat.tenant.payment_methods[0].how
+
+    answer = await chat.say("¿cómo pago?", model(AIMessage(f"Puedes pagar así: {how}")))
+
+    assert answer == f"Puedes pagar así: {how}"
+
+
+async def test_the_exact_out_of_domain_answer_is_not_a_prompt_leak(chat: Chat) -> None:
+    fixed = out_of_domain(chat.tenant)
+
+    answer = await chat.say("¿quién ganó el partido?", model(AIMessage(fixed)))
+
+    assert answer == fixed

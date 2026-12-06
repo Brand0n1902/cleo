@@ -31,7 +31,8 @@ async def get_profile(session: AsyncSession, tenant_id: UUID) -> Tenant:
 
 async def update_profile(session: AsyncSession, tenant_id: UUID, profile: ProfileIn) -> Tenant:
     tenant = await get_profile(session, tenant_id)
-    for field, value in profile.model_dump().items():
+    # mode="json": the business hours go to a JSONB column as text, not as time objects.
+    for field, value in profile.model_dump(mode="json").items():
         setattr(tenant, field, value)
     await session.flush()
     await session.refresh(tenant)

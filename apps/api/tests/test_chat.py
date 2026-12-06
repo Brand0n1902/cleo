@@ -11,7 +11,7 @@ from cleo.infrastructure.vault import InMemoryVaultRepository
 from tests.factories import demo_tenant
 
 SECRET = "test-identity-secret-0123456789abcdef"
-TENANT = demo_tenant()  # Mon-Fri 9:00-18:30, America/Lima (UTC-5)
+TENANT = demo_tenant()  # Mon-Fri 9:00-18:30, Sat 9:00-13:00, America/Lima (UTC-5)
 
 
 def token(**claims: object) -> str:
@@ -65,6 +65,13 @@ def test_callback_outside_business_hours() -> None:
     assert chat.handoff_kind(TENANT, True, lima(8, 18, 29)) == "LIVE"
 
 
+def test_saturday_has_its_own_hours() -> None:
+    assert chat.handoff_kind(TENANT, True, lima(12, 11)) == "LIVE"  # Saturday 11:00
+    assert chat.handoff_kind(TENANT, True, lima(12, 12, 59)) == "LIVE"
+    assert chat.handoff_kind(TENANT, True, lima(12, 13)) == "CALLBACK"
+    assert chat.handoff_kind(TENANT, True, lima(12, 15)) == "CALLBACK"
+
+
 def test_callback_channel_prefers_whatsapp() -> None:
     assert chat.callback_channel(TENANT) == "WhatsApp"
     no_whatsapp = TENANT.model_copy(
@@ -81,12 +88,6 @@ def test_start_of_day_is_midnight_in_the_company_time_zone() -> None:
 def test_customer_label_never_shows_more_than_a_short_reference() -> None:
     assert chat.customer_label(None) == "Visitante sin sesión"
     assert chat.customer_label("7f3c2a9e-1b2d-4c5e-9f00-ab12cd34ef56") == "Cliente ···34ef56"
-
-
-async def test_public_bot_reply_introduces_the_assistant_and_offers_a_person() -> None:
-    answer = await chat.bot_reply(TENANT, uuid4(), None, "hola")
-    assert TENANT.assistant_name in answer
-    assert "Hablar con una persona" in answer
 
 
 async def test_text_is_stored_masked_and_read_back_rehydrated() -> None:

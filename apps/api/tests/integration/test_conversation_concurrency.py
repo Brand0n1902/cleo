@@ -38,9 +38,8 @@ async def _insert(engine: AsyncEngine) -> World:
         tenant_id = (
             await db.execute(
                 text(
-                    "INSERT INTO cleo.tenants (slug, name, assistant_name, timezone, "
-                    "business_days, opens_at, closes_at) VALUES (:s, 'Empresa Carrera', 'Cléo', "
-                    "'America/Lima', ARRAY['MON'], '09:00', '18:00') RETURNING id"
+                    "INSERT INTO cleo.tenants (slug, name, assistant_name, timezone) "
+                    "VALUES (:s, 'Empresa Carrera', 'Cléo', 'America/Lima') RETURNING id"
                 ),
                 {"s": f"carrera-{uuid.uuid4().hex[:8]}"},
             )

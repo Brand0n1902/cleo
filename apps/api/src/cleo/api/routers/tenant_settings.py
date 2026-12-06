@@ -1,6 +1,5 @@
 """«Mi empresa»: profile, chat color, FAQ and payment methods of the company (OWNER, ADMIN)."""
 
-from datetime import time
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +16,7 @@ from cleo.application.tenant_settings import (
     check_payment_method,
     check_profile,
 )
+from cleo.domain.tenant import DayHours
 from cleo.infrastructure import tenant_settings as store
 from cleo.infrastructure.models import FaqEntry, PaymentMethod
 
@@ -33,9 +33,7 @@ class Profile(BaseModel):
     assistant_name: str
     chat_color: str
     timezone: str
-    business_days: list[str]
-    opens_at: time
-    closes_at: time
+    business_hours: list[DayHours]
     phone: str
     whatsapp: str
     email: str

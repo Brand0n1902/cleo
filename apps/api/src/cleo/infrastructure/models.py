@@ -6,7 +6,7 @@ modified_at current, so hand-written UPDATE statements honor it too.
 """
 
 import uuid
-from datetime import datetime, time
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -21,11 +21,10 @@ from sqlalchemy import (
     MetaData,
     String,
     Text,
-    Time,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 NOT_DELETED = text("deleted_at IS NULL")
@@ -74,9 +73,8 @@ class Tenant(Audited, Base):
     assistant_name: Mapped[str] = mapped_column(String(60))
     timezone: Mapped[str] = mapped_column(String(64))
     chat_color: Mapped[str] = mapped_column(String(7), server_default="#1D4ED8")
-    business_days: Mapped[list[str]] = mapped_column(ARRAY(String(3)))
-    opens_at: Mapped[time] = mapped_column(Time)
-    closes_at: Mapped[time] = mapped_column(Time)
+    # [{"day": "MON", "opens": "09:00:00", "closes": "18:30:00"}, …] in week order
+    business_hours: Mapped[list[dict[str, str]]] = mapped_column(JSONB, server_default="[]")
     phone: Mapped[str] = mapped_column(String(40), server_default="")
     whatsapp: Mapped[str] = mapped_column(String(40), server_default="")
     email: Mapped[str] = mapped_column(String(254), server_default="")

@@ -5,6 +5,13 @@ import { TenantContext } from '../../core/tenant-context';
 
 export type Day = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 
+/** One day of service; a day that is not in the list has no service. */
+export interface DayHours {
+  day: Day;
+  opens: string;
+  closes: string;
+}
+
 export interface CompanyProfile {
   slug: string;
   name: string;
@@ -12,9 +19,7 @@ export interface CompanyProfile {
   assistant_name: string;
   chat_color: string;
   timezone: string;
-  business_days: Day[];
-  opens_at: string;
-  closes_at: string;
+  business_hours: DayHours[];
   phone: string;
   whatsapp: string;
   email: string;

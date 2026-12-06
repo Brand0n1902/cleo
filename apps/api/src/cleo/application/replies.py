@@ -7,7 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 from cleo.domain.collections import AgreementQuote, Campaign, Currency
-from cleo.domain.tenant import BusinessHours, Tenant
+from cleo.domain.tenant import BusinessHours, DayHours, Tenant
 
 _DAYS = {
     "MON": "lunes",
@@ -18,13 +18,33 @@ _DAYS = {
     "SAT": "sábado",
     "SUN": "domingo",
 }
+_WEEK = list(_DAYS)
 
 
 def business_hours_text(hours: BusinessHours) -> str:
-    """'de lunes a viernes, de 9:00 a 18:30' (days are assumed consecutive)."""
-    first, last = _DAYS[hours.days[0]], _DAYS[hours.days[-1]]
-    days = first if first == last else f"de {first} a {last}"
-    return f"{days}, de {hours.opens:%-H:%M} a {hours.closes:%-H:%M}"
+    """'de lunes a viernes, de 9:00 a 18:30, y el sábado, de 9:00 a 13:00': consecutive days with
+    the same hours go together."""
+    groups: list[list[DayHours]] = []
+    for day in hours.days:
+        previous = groups[-1][-1] if groups else None
+        if (
+            previous is not None
+            and _WEEK.index(day.day) == _WEEK.index(previous.day) + 1
+            and (day.opens, day.closes) == (previous.opens, previous.closes)
+        ):
+            groups[-1].append(day)
+        else:
+            groups.append([day])
+    parts = [_group_text(group) for group in groups]
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])}, y {parts[-1]}"
+
+
+def _group_text(group: list[DayHours]) -> str:
+    first, last = group[0], group[-1]
+    days = (
+        f"el {_DAYS[first.day]}" if first is last else f"de {_DAYS[first.day]} a {_DAYS[last.day]}"
+    )
+    return f"{days}, de {first.opens:%-H:%M} a {first.closes:%-H:%M}"
 
 
 def empty_message() -> str:
@@ -43,6 +63,22 @@ def out_of_domain(tenant: Tenant) -> str:
     return (
         "Solo puedo ayudarte con tu deuda, tu constancia de no adeudo y el uso de la "
         f"plataforma de {tenant.display_name}."
+    )
+
+
+def greeting(tenant: Tenant) -> str:
+    """What Cléo says to a visitor without a session who says hello."""
+    return (
+        f"Hola, soy {tenant.assistant_name}, de {tenant.display_name}. Puedo responder tus dudas "
+        "sobre registro, acceso, pagos y horarios. Para ver tu deuda, inicia sesión en la web."
+    )
+
+
+def no_faq_match(tenant: Tenant) -> str:
+    """A general question the company's FAQ does not answer: the visitor decides on a person."""
+    return (
+        "No tengo esa información. Si quieres, toca «Hablar con una persona» y te ayuda alguien "
+        f"del equipo de {tenant.display_name}."
     )
 
 

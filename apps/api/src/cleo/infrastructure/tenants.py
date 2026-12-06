@@ -102,9 +102,7 @@ async def _to_domain(session: AsyncSession, row: models.Tenant | None) -> Tenant
         timezone=row.timezone,
         chat_color=row.chat_color,
         support=Support(
-            business_hours=BusinessHours(
-                days=tuple(row.business_days), opens=row.opens_at, closes=row.closes_at
-            ),
+            business_hours=BusinessHours.model_validate({"days": row.business_hours}),
             phone=row.phone,
             whatsapp=row.whatsapp,
             email=row.email,
@@ -112,3 +110,8 @@ async def _to_domain(session: AsyncSession, row: models.Tenant | None) -> Tenant
         ),
         payment_methods=tuple(PaymentMethod(name=m.name, how=m.instructions) for m in methods),
     )
+
+
+def hours_to_json(hours: BusinessHours) -> list[dict[str, str]]:
+    """What the business_hours column stores: [{"day": "MON", "opens": "09:00:00", …}, …]."""
+    return [day.model_dump(mode="json") for day in hours.days]

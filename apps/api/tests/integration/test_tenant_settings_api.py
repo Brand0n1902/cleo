@@ -21,9 +21,13 @@ PROFILE = {
     "assistant_name": "Lía",
     "chat_color": "#1E40AF",
     "timezone": "America/Lima",
-    "business_days": ["MON", "WED"],
-    "opens_at": "08:00",
-    "closes_at": "17:00",
+    "business_hours": [
+        *(
+            {"day": d, "opens": "09:00", "closes": "18:30"}
+            for d in ("MON", "TUE", "WED", "THU", "FRI")
+        ),
+        {"day": "SAT", "opens": "09:00", "closes": "13:00"},
+    ],
     "phone": "01 555 0101",
     "whatsapp": "900 000 101",
     "email": "hola@ajustes.example",
@@ -70,11 +74,19 @@ async def test_saved_profile_is_what_cleo_reads(
 
     assert response.status_code == 200
     assert response.json()["assistant_name"] == "Lía"
+    saved = response.json()["business_hours"]
+    assert [h["day"] for h in saved] == ["MON", "TUE", "WED", "THU", "FRI", "SAT"]
+    assert saved[-1] == {"day": "SAT", "opens": "09:00:00", "closes": "13:00:00"}
     tenant = await get_tenant_by_id(session, tenant_id)
     assert tenant is not None
     assert tenant.assistant_name == "Lía"
     assert tenant.chat_color == "#1E40AF"
-    assert tenant.support.business_hours.days == ("MON", "WED")
+    saturday = tenant.support.business_hours.days[-1]
+    assert (saturday.day, str(saturday.opens), str(saturday.closes)) == (
+        "SAT",
+        "09:00:00",
+        "13:00:00",
+    )
 
 
 async def test_invalid_profile_gets_a_spanish_message_and_nothing_changes(
@@ -82,13 +94,16 @@ async def test_invalid_profile_gets_a_spanish_message_and_nothing_changes(
 ) -> None:
     tenant_id = await signed_in_admin(client, session)
 
+    saturday_inverted = {"day": "SAT", "opens": "18:00", "closes": "09:00"}
     inverted = await client.put(
-        "/api/platform/company", json=PROFILE | {"opens_at": "18:00", "closes_at": "09:00"}
+        "/api/platform/company", json=PROFILE | {"business_hours": [saturday_inverted]}
     )
     pale = await client.put("/api/platform/company", json=PROFILE | {"chat_color": "#38BDF8"})
 
     assert inverted.status_code == pale.status_code == 422
-    assert inverted.json() == {"detail": "La hora de apertura debe ser anterior a la de cierre."}
+    assert inverted.json() == {
+        "detail": "El sábado, la hora de apertura debe ser anterior a la de cierre."
+    }
     assert "no se leería bien" in pale.json()["detail"]
     tenant = await get_tenant_by_id(session, tenant_id)
     assert tenant is not None

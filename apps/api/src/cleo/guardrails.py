@@ -1,5 +1,6 @@
 """Input and output guardrails: pure rules, no LLM. The graph decides what to do with them."""
 
+import json
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
@@ -98,6 +99,7 @@ class ViolationCode(StrEnum):
     FORBIDDEN_PHRASE = "forbidden_phrase"
     PROMPT_LEAK = "prompt_leak"
     PAYMENT_METHOD = "payment_method"
+    UNBACKED_PROMISE = "unbacked_promise"
 
 
 @dataclass(frozen=True)
@@ -144,6 +146,39 @@ def build_output_context(
     )
 
 
+def output_context_from_tool_json(
+    tenant: Tenant,
+    tool_texts: Iterable[str],
+    system_prompt: str = "",
+    tool_names: Iterable[str] = (),
+) -> OutputContext:
+    """Like build_output_context, from what the agent's tools returned as JSON in the whole
+    conversation: an amount given in an earlier turn is still backed."""
+    amounts: set[Decimal] = set()
+    discounts: set[Decimal] = set()
+    entities = {method.name for method in tenant.payment_methods}
+    for text in tool_texts:
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            continue  # errors such as "Debt D-9 is not one of this customer's debts."
+        for key, value in _json_items(data):
+            if key.endswith("amount") and (number := re.search(_NUMBER, str(value))):
+                if (amount := _parse_amount(number.group(0))) is not None:
+                    amounts.add(amount)
+            elif key == "discount_percent":
+                discounts.add(Decimal(str(value)))
+            elif key == "origin_entity":
+                entities.add(str(value))
+    return OutputContext(
+        tool_amounts=frozenset(amounts),
+        active_discounts=frozenset(discounts),
+        allowed_entities=frozenset(entities),
+        system_prompt=system_prompt,
+        tool_names=frozenset(tool_names),
+    )
+
+
 def check_output(text: str, context: OutputContext) -> list[Violation]:
     """Every problem found in an LLM answer; an empty list means it can be shown."""
     return [
@@ -153,6 +188,7 @@ def check_output(text: str, context: OutputContext) -> list[Violation]:
         *_forbidden_phrases(text),
         *_prompt_leaks(text, context),
         *_payment_methods(text, context),
+        *_unbacked_promises(text),
     ]
 
 
@@ -190,6 +226,22 @@ _FORBIDDEN_PHRASES = tuple(
     )
 )
 
+# Deliveries or calls no tool backs: the model must not promise what Cléo cannot do.
+_UNBACKED_PROMISES = tuple(
+    normalize(phrase)
+    for phrase in (
+        "te enviaremos",
+        "te enviaré",
+        "te mandaremos",
+        "te llegará",
+        "te llamaremos",
+        "te llamará",
+        "te contactaremos",
+        "recibirás un correo",
+        "recibirás una llamada",
+    )
+)
+
 _PAYMENT_MENTION = re.compile(
     # Only the keyword ignores case: the name must be capitalized ("Banco Nacional", not "banco o").
     r"\b(?i:banco|caja|billetera|financiera|cooperativa)\s+"
@@ -224,7 +276,7 @@ def _unbacked_amounts(text: str, context: OutputContext) -> list[Violation]:
             violations.append(
                 Violation(
                     ViolationCode.UNBACKED_AMOUNT,
-                    f"El monto {amount} no proviene de ninguna tool de este turno.",
+                    f"El monto {amount} no proviene de ninguna tool de esta conversación.",
                 )
             )
     return violations
@@ -252,10 +304,23 @@ def _personal_data(text: str) -> list[Violation]:
 
 
 def _forbidden_phrases(text: str) -> list[Violation]:
-    normalized = normalize(text)
+    # «Sin embargo» means «however»: it is not a seizure.
+    normalized = normalize(text).replace("sin embargo", "")
     return [
         Violation(ViolationCode.FORBIDDEN_PHRASE, f"Frase de presión o amenaza: «{phrase}».")
         for phrase in _FORBIDDEN_PHRASES
+        if re.search(rf"\b{re.escape(phrase)}\b", normalized)
+    ]
+
+
+def _unbacked_promises(text: str) -> list[Violation]:
+    normalized = normalize(text)
+    return [
+        Violation(
+            ViolationCode.UNBACKED_PROMISE,
+            f"Promete algo que ninguna tool respalda: «{phrase}».",
+        )
+        for phrase in _UNBACKED_PROMISES
         if re.search(rf"\b{re.escape(phrase)}\b", normalized)
     ]
 
@@ -314,3 +379,14 @@ def _decimals(value: object) -> set[Decimal]:
     if isinstance(value, list | tuple | set | frozenset):
         return set().union(*(_decimals(v) for v in value))
     return set()
+
+
+def _json_items(value: object) -> Iterator[tuple[str, object]]:
+    """Every (key, value) of a JSON document, at any depth."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key, item
+            yield from _json_items(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _json_items(item)

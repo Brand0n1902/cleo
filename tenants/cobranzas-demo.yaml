@@ -10,9 +10,13 @@ chat_color: "#1D4ED8"
 
 support:
   business_hours:
-    days: [MON, TUE, WED, THU, FRI]
-    opens: "09:00"
-    closes: "18:30"
+    days:
+      - { day: MON, opens: "09:00", closes: "18:30" }
+      - { day: TUE, opens: "09:00", closes: "18:30" }
+      - { day: WED, opens: "09:00", closes: "18:30" }
+      - { day: THU, opens: "09:00", closes: "18:30" }
+      - { day: FRI, opens: "09:00", closes: "18:30" }
+      - { day: SAT, opens: "09:00", closes: "13:00" }
   phone: "01 555 0199"
   whatsapp: "900 000 199"
   email: atencion@cobranzasdemo.example

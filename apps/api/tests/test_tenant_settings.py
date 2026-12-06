@@ -14,15 +14,17 @@ from cleo.application.tenant_settings import (
 )
 
 
+def day(code: str, opens: time = time(9), closes: time = time(18, 30)) -> dict[str, object]:
+    return {"day": code, "opens": opens, "closes": closes}
+
+
 def profile(**changes: object) -> ProfileIn:
     values: dict[str, object] = {
         "name": "Cobranzas Demo",
         "assistant_name": "Cléo",
         "chat_color": "#1D4ED8",
         "timezone": "America/Lima",
-        "business_days": ["MON", "TUE"],
-        "opens_at": time(9),
-        "closes_at": time(18, 30),
+        "business_hours": [day("MON"), day("TUE")],
         "email": "atencion@cobranzasdemo.example",
     }
     return ProfileIn.model_validate(values | changes)
@@ -35,10 +37,14 @@ def test_contrast_matches_the_design_system() -> None:
 
 
 def test_valid_profile_is_trimmed_and_days_follow_the_week() -> None:
-    clean = check_profile(profile(name="  Cobranzas Demo ", business_days=["fri", "MON"]))
+    hours = [day("sat", closes=time(13)), day("MON")]
+    clean = check_profile(profile(name="  Cobranzas Demo ", business_hours=hours))
 
     assert clean.name == "Cobranzas Demo"
-    assert clean.business_days == ["MON", "FRI"]
+    assert [(h.day, h.closes) for h in clean.business_hours] == [
+        ("MON", time(18, 30)),
+        ("SAT", time(13)),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -46,12 +52,15 @@ def test_valid_profile_is_trimmed_and_days_follow_the_week() -> None:
     [
         ({"name": "  "}, "Completa el nombre de la empresa."),
         ({"assistant_name": ""}, "Completa el nombre del asistente."),
-        ({"opens_at": time(18), "closes_at": time(9)}, "apertura debe ser anterior"),
-        ({"opens_at": time(9), "closes_at": time(9)}, "apertura debe ser anterior"),
+        (
+            {"business_hours": [day("MON"), day("SAT", time(18), time(9))]},
+            "El sábado, la hora de apertura debe ser anterior a la de cierre.",
+        ),
+        ({"business_hours": [day("MON", time(9), time(9))]}, "El lunes, la hora de apertura"),
         ({"timezone": "Marte/Base"}, "zona horaria"),
-        ({"business_days": []}, "al menos un día"),
-        ({"business_days": ["MON", "MON"]}, "días de atención no son válidos"),
-        ({"business_days": ["LUN"]}, "días de atención no son válidos"),
+        ({"business_hours": []}, "Elige al menos un día de atención."),
+        ({"business_hours": [day("MON"), day("MON")]}, "días de atención no son válidos"),
+        ({"business_hours": [day("LUN")]}, "días de atención no son válidos"),
         ({"email": "sin-arroba"}, "correo"),
         ({"chat_color": "#38BDF8"}, "no se leería bien"),
         ({"chat_color": "azul"}, "#RRGGBB"),

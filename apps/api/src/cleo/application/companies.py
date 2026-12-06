@@ -7,12 +7,16 @@ from datetime import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from cleo.application.users import Invalid
+from cleo.domain.tenant import BusinessHours, DayHours
 
 DEFAULT_ASSISTANT_NAME = "Cléo"
 DEFAULT_TIMEZONE = "America/Lima"
-DEFAULT_BUSINESS_DAYS = ("MON", "TUE", "WED", "THU", "FRI")
-DEFAULT_OPENS_AT = time(9, 0)
-DEFAULT_CLOSES_AT = time(18, 0)
+DEFAULT_BUSINESS_HOURS = BusinessHours(
+    days=tuple(
+        DayHours(day=day, opens=time(9, 0), closes=time(18, 0))
+        for day in ("MON", "TUE", "WED", "THU", "FRI")
+    )
+)
 _SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 

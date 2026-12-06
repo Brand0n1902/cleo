@@ -50,9 +50,8 @@ async def make_tenant(session: AsyncSession) -> uuid.UUID:
     tenant_id: uuid.UUID = (
         await session.execute(
             text(
-                "INSERT INTO cleo.tenants (slug, name, assistant_name, timezone, business_days, "
-                "opens_at, closes_at) VALUES (:s, 'Empresa Admin', 'Cléo', 'America/Lima', "
-                "ARRAY['MON'], '09:00', '18:00') RETURNING id"
+                "INSERT INTO cleo.tenants (slug, name, assistant_name, timezone) "
+                "VALUES (:s, 'Empresa Admin', 'Cléo', 'America/Lima') RETURNING id"
             ),
             {"s": f"admin-{uuid.uuid4().hex[:8]}"},
         )
@@ -418,12 +417,14 @@ async def test_company_is_created_with_defaults(
     assert company["user_count"] == 0
     hours = (
         await session.execute(
-            text("SELECT business_days, opens_at, closes_at FROM cleo.tenants WHERE id = :t"),
+            text("SELECT business_hours FROM cleo.tenants WHERE id = :t"),
             {"t": company["id"]},
         )
     ).one()
-    assert hours.business_days == ["MON", "TUE", "WED", "THU", "FRI"]
-    assert (str(hours.opens_at), str(hours.closes_at)) == ("09:00:00", "18:00:00")
+    assert hours.business_hours == [
+        {"day": day, "opens": "09:00:00", "closes": "18:00:00"}
+        for day in ("MON", "TUE", "WED", "THU", "FRI")
+    ]
     options = (await client.get("/api/platform/tenants/options")).json()
     assert company["id"] in {option["id"] for option in options}
 

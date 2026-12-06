@@ -106,7 +106,7 @@ P1 y P2 van en serie. De P3 a P8 se construyen en paralelo con contratos fijados
 | Recursos de marca dentro de la web (`brand-assets-in-web`) | ✅ |
 | IA 1. Agente CLIENTE + tools + LangSmith | ✅ |
 | IA 2. Memoria | ⬜ |
-| IA 3. Guardrails y privacidad en el flujo | ⬜ |
+| IA 3. Guardrails y privacidad en el flujo | ✅ |
 | IA 4. Dispatcher + workflow PÚBLICO | ⬜ |
 | IA 5. `escalate_to_human` | ✅ |
 | IA 6. `bot_reply` conectado | ⬜ |

@@ -33,7 +33,7 @@ Los pagos se reflejan en un máximo de 48 horas hábiles.
 Es el documento que confirma que pagaste tu deuda por completo. La primera es gratuita y te llega a tu correo o WhatsApp. Si necesitas un duplicado, tiene un costo de S/ 50.00.
 
 ## ¿Cuál es el horario de atención?
-Nuestros asesores atienden de lunes a viernes, de 9:00 a. m. a 6:30 p. m. Fuera de ese horario puedo ayudarte yo, o dejamos registrado que te contacten.
+Nuestros asesores atienden de lunes a viernes, de 9:00 a. m. a 6:30 p. m., y los sábados, de 9:00 a. m. a 1:00 p. m. Fuera de ese horario puedo ayudarte yo, o dejamos registrado que te contacten.
 
 ## ¿Puedo hablar con una persona?
 Claro. Pídemelo y te comunico con un asesor; si no hay uno disponible, registramos tu pedido para que te contacten por teléfono, WhatsApp o correo.

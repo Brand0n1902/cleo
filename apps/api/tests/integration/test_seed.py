@@ -60,6 +60,19 @@ async def test_seed_creates_the_company_once(
             assert tenant is not None
             assert tenant.name == "Cobranzas Demo"
             assert tenant.chat_color == "#1D4ED8"
+            assert [h["day"] for h in tenant.business_hours] == [
+                "MON",
+                "TUE",
+                "WED",
+                "THU",
+                "FRI",
+                "SAT",
+            ]
+            assert tenant.business_hours[-1] == {
+                "day": "SAT",
+                "opens": "09:00:00",
+                "closes": "13:00:00",
+            }
             questions = (
                 await session.scalars(
                     select(FaqEntry.question)

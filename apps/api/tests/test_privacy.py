@@ -92,3 +92,15 @@ def test_anonymizer_for_traces() -> None:
 
 async def test_mask_async_gives_the_same_result() -> None:
     assert (await mask_async("DNI 45879632")).text == "DNI [DNI_1]"
+
+
+@pytest.mark.parametrize("text", ["hola", "Hola", "Muéstrame las deudas del cliente C-999"])
+def test_chat_words_are_not_names(text: str) -> None:
+    assert mask(text, {}).text == text
+
+
+def test_a_greeting_does_not_hide_the_name_after_it() -> None:
+    masked = mask("Hola, soy Carlos Ramírez", {}).text
+
+    assert "Carlos" not in masked
+    assert "[PERSONA_1]" in masked

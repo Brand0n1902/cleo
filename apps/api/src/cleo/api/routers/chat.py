@@ -16,8 +16,10 @@ from pydantic import BaseModel
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import Receive, Scope, Send
 
-from cleo.agent import client_agent
+from cleo import guardrails
+from cleo.agent import client_agent, public_workflow
 from cleo.agent.tools import ClientContext
+from cleo.agent.tracing import trace_block
 from cleo.api.deps import DbSession
 from cleo.application import chat, replies
 from cleo.application.chat import ChatMessage
@@ -29,12 +31,13 @@ from cleo.infrastructure.company import build_company_client
 from cleo.infrastructure.conversations import ThreadState
 from cleo.infrastructure.db import get_session_factory
 from cleo.infrastructure.settings import get_settings, identity_secret
-from cleo.infrastructure.tenants import get_tenant_by_id, get_tenant_by_slug
+from cleo.infrastructure.tenants import get_faq, get_tenant_by_id, get_tenant_by_slug
 from cleo.infrastructure.vault import PostgresVaultRepository
 
 router = APIRouter()
 
 THREAD_NOT_FOUND = "No encontramos esta conversación."
+SENSITIVE_REASON = "Tema sensible: salud o fallecimiento."
 
 
 class ChatCorsMiddleware(CORSMiddleware):
@@ -58,6 +61,7 @@ Vault = Annotated[VaultRepository, Depends(get_vault)]
 class AgentDeps:
     checkpointer: BaseCheckpointSaver[Any]
     model: BaseChatModel | None = None  # None = OpenAI; tests inject a fake model
+    public_model: BaseChatModel | None = None  # the PÚBLICO classifier, same rule
 
 
 def get_agent_deps(request: Request) -> AgentDeps:
@@ -204,20 +208,44 @@ async def send_message(
     masked = await chat.mask_text(vault, thread_id, text)
     created = [await conversations.append_message(session, thread_id, "CUSTOMER", masked)]
     if thread.mode == "BOT":
-        answer = await _bot_answer(session, tenant, thread_id, customer_ref, masked, agent)
-        if isinstance(answer, client_agent.Escalation):
-            # Fixed texts, never the model's: a phrase from Cléo, then the handoff notice.
-            intro = replies.escalation_intro(tenant)
-            created.append(await conversations.append_message(session, thread_id, "BOT", intro))
-            outcome = await _handoff(session, vault, tenant, thread_id, answer.reason)
-            created.append(
-                outcome.system_message
-                or await conversations.append_message(session, thread_id, "SYSTEM", outcome.message)
-            )
+        # Code decides before any LLM: clean_text already rejected empty and too long messages.
+        decision = guardrails.check_input(masked)
+        if decision.reason is not None:
+            trace_block(tenant, "input_guardrail", masked, [decision.reason])
+        if decision.action == guardrails.InputAction.REJECT:
+            reply = replies.manipulation()
+            created.append(await conversations.append_message(session, thread_id, "BOT", reply))
+        elif decision.action == guardrails.InputAction.ESCALATE:
+            intro = replies.sensitive(tenant)
+            created += await _escalate(session, vault, tenant, thread_id, intro, SENSITIVE_REASON)
         else:
-            created.append(await conversations.append_message(session, thread_id, "BOT", answer))
+            answer = await _bot_answer(session, tenant, thread_id, customer_ref, masked, agent)
+            if isinstance(answer, client_agent.Escalation):
+                intro = replies.escalation_intro(tenant)
+                created += await _escalate(session, vault, tenant, thread_id, intro, answer.reason)
+            else:
+                created.append(
+                    await conversations.append_message(session, thread_id, "BOT", answer)
+                )
     await session.commit()
     return NewMessages(messages=to_out(await chat.rehydrate_messages(vault, thread_id, created)))
+
+
+async def _escalate(
+    session: DbSession,
+    vault: VaultRepository,
+    tenant: Tenant,
+    thread_id: UUID,
+    intro: str,
+    reason: str,
+) -> list[ChatMessage]:
+    """Fixed texts, never the model's: a phrase from Cléo, then the handoff notice."""
+    bot_message = await conversations.append_message(session, thread_id, "BOT", intro)
+    outcome = await _handoff(session, vault, tenant, thread_id, reason)
+    notice = outcome.system_message or await conversations.append_message(
+        session, thread_id, "SYSTEM", outcome.message
+    )
+    return [bot_message, notice]
 
 
 async def _bot_answer(
@@ -228,9 +256,11 @@ async def _bot_answer(
     text: str,
     agent: AgentDeps,
 ) -> str | client_agent.Escalation:
-    """With a session the CLIENTE agent answers; without one, bot_reply (PÚBLICO level)."""
+    """The dispatcher, in code: with a session the CLIENTE agent answers; without one, the
+    PÚBLICO workflow, which gets the company's FAQ from here (agent/ never reads the database)."""
     if customer_ref is None:
-        return await chat.bot_reply(tenant, thread_id, customer_ref, text)
+        faq = await get_faq(session, tenant.id)
+        return await public_workflow.reply(tenant, text, faq, agent.public_model)
     company = await build_company_client(session, tenant)
     today = chat.local_today(tenant, datetime.now(UTC))
     context = ClientContext(customer_ref, company, company, company, company, today)

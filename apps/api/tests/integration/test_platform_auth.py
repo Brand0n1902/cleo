@@ -66,9 +66,8 @@ async def make_tenant(session: AsyncSession) -> uuid.UUID:
     tenant_id: uuid.UUID = (
         await session.execute(
             text(
-                "INSERT INTO cleo.tenants (slug, name, assistant_name, timezone, business_days, "
-                "opens_at, closes_at) VALUES (:s, 'Empresa Auth', 'Cléo', 'America/Lima', "
-                "ARRAY['MON'], '09:00', '18:00') RETURNING id"
+                "INSERT INTO cleo.tenants (slug, name, assistant_name, timezone) "
+                "VALUES (:s, 'Empresa Auth', 'Cléo', 'America/Lima') RETURNING id"
             ),
             {"s": f"auth-{uuid.uuid4().hex[:8]}"},
         )

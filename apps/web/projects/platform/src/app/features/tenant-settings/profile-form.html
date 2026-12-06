@@ -80,47 +80,52 @@
 
       <fieldset class="space-y-4">
         <legend class="text-lg font-semibold">Horario de atención</legend>
-        <div>
-          <span class="text-sm font-medium" id="days-label">Días</span>
-          <div class="mt-1.5 flex flex-wrap gap-2" role="group" aria-labelledby="days-label">
-            @for (day of days; track day.code) {
+        <div class="space-y-2" role="group" aria-label="Horario por día">
+          @for (day of days; track day.code) {
+            @let hours = hoursOf(day.code);
+            <div
+              class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border border-border px-3 py-2"
+              [attr.data-testid]="'day-' + day.code"
+            >
               <button
-                class="h-11 min-w-12 rounded-[10px] border px-3 text-sm font-medium"
+                class="h-11 w-28 rounded-[10px] border px-3 text-left text-sm font-medium"
                 [class]="
-                  p.business_days.includes(day.code)
+                  hours
                     ? 'border-primary bg-accent-soft text-on-accent-soft'
                     : 'border-border-strong text-text-muted'
                 "
                 type="button"
-                [attr.aria-pressed]="p.business_days.includes(day.code)"
+                [attr.aria-pressed]="!!hours"
                 (click)="toggleDay(day.code)"
               >
                 {{ day.label }}
               </button>
-            }
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-4">
-          <label class="block">
-            <span class="text-sm font-medium">Abre</span>
-            <input
-              class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
-              type="time"
-              name="opens_at"
-              [ngModel]="p.opens_at"
-              (ngModelChange)="set('opens_at', $event)"
-            />
-          </label>
-          <label class="block">
-            <span class="text-sm font-medium">Cierra</span>
-            <input
-              class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
-              type="time"
-              name="closes_at"
-              [ngModel]="p.closes_at"
-              (ngModelChange)="set('closes_at', $event)"
-            />
-          </label>
+              @if (hours) {
+                <label class="flex items-center gap-2">
+                  <span class="text-sm text-text-muted">Abre</span>
+                  <input
+                    class="block h-11 rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+                    type="time"
+                    [name]="'opens_' + day.code"
+                    [ngModel]="hours.opens"
+                    (ngModelChange)="setHours(day.code, 'opens', $event)"
+                  />
+                </label>
+                <label class="flex items-center gap-2">
+                  <span class="text-sm text-text-muted">Cierra</span>
+                  <input
+                    class="block h-11 rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+                    type="time"
+                    [name]="'closes_' + day.code"
+                    [ngModel]="hours.closes"
+                    (ngModelChange)="setHours(day.code, 'closes', $event)"
+                  />
+                </label>
+              } @else {
+                <span class="text-sm text-text-muted">Sin atención</span>
+              }
+            </div>
+          }
         </div>
         <label class="block">
           <span class="text-sm font-medium">Zona horaria</span>

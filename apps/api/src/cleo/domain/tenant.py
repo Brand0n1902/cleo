@@ -10,10 +10,14 @@ class _Config(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
-class BusinessHours(_Config):
-    days: tuple[str, ...]
+class DayHours(_Config):
+    day: str  # MON … SUN
     opens: time
     closes: time
+
+
+class BusinessHours(_Config):
+    days: tuple[DayHours, ...]  # in week order; a missing day has no service
 
 
 class Support(_Config):

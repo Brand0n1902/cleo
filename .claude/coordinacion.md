@@ -28,14 +28,16 @@
 | Cambio | Estado |
 |---|---|
 | `escalate-to-human` (IA 5) | Archivado el 2026-12-06 (`archive/2026-12-06-escalate-to-human`). El usuario aprobó el prompt (3.1) y el router (4.1). Spec `client-agent` sincronizada (requisito «El agente deriva a una persona»). |
-| `per-day-business-hours` | **Propuesta lista, sin código.** Horario de atención por día (sábado a medio día), editable en «Mi empresa». Toca backend (migración `0004`) y `features/tenant-settings/` de la plataforma. Espera «aplícalo». |
+| `guardrails-in-flow` (IA 3) | Archivado el 2026-12-06 (`archive/2026-12-06-guardrails-in-flow`). El usuario aprobó el reintento y el prompt. Specs sincronizadas: `input-guardrail`, `output-guardrail` y `client-agent`. |
+| `per-day-business-hours` | Archivado el 2026-12-06. El usuario activó el sábado en «Mi empresa» (09:00–12:30). Specs `tenant-settings` y `chat-conversation` sincronizadas. |
+| `public-workflow` (IA 4 + IA 6) | **Implementado, 4/6.** Faltan la revisión conjunta del prompt del clasificador (2.1) y, tras ella, marcar IA 4 e IA 6 en `plan_m2.md` (4.2). Incluye el arreglo de Presidio («hola» ya no se enmascara). |
 | `client-agent` (IA 1) | Archivado el 2026-12-06 (`archive/2026-12-06-client-agent`). La 7.1 la confirmó el usuario. Specs sincronizadas: nueva `client-agent` y `chat-conversation` actualizada. |
 | `brand-assets-in-web`, `login-glass-style`, `home-glass-cards`, `chat-bubbles-instant-send` | Archivados el 2026-12-06 en `openspec/changes/archive/`. La spec principal de `chat-widget` ya está sincronizada. |
 
 ### Lo que falta del M2 (entrega lunes 2026-12-07; avance en `docs/plan_m2.md` §7)
 
 1. **IA 2. Memoria:** resumen de la conversación (middleware). El checkpointer en Postgres ya está hecho en IA 1.
-2. **IA 3. Guardrails y privacidad en el flujo.** Casos anotados en `openspec/changes/client-agent/tasks.md` (pieza 8):
+2. ~~**IA 3. Guardrails y privacidad en el flujo.**~~ ✅ Casos anotados en `openspec/changes/client-agent/tasks.md` (pieza 8):
    - (a) si piden datos de un tercero, el agente muestra los propios sin decir que solo puede ver los suyos;
    - (b) ~~los tests enviaban trazas a LangSmith~~: resuelto con `apps/api/tests/conftest.py`;
    - (c) al reiniciar la API, uvicorn tarda 10 s en apagarse y Docker lo mata: revisar el cierre del `lifespan` (`api/app.py`).
@@ -67,3 +69,27 @@
 | 2026-12-06 12:00 | Claude (sesión de aprendizaje de la IA) | Reconstruye el contenedor `api` (`up -d --build api`) para la prueba manual de `escalate-to-human`. |
 | 2026-12-06 12:15 | Claude (sesión de aprendizaje de la IA) | `escalate-to-human`: 7/10 tareas. Reinició `demo-api` para la corrida final (333 tests en verde). Faltan la revisión conjunta de 3.1 (prompt) y 4.1 (router) y, tras ella, marcar IA 5 en `plan_m2.md` (5.2). Sigue con el turno. |
 | 2026-12-06 12:40 | Claude (sesión de aprendizaje de la IA) | El usuario aprobó 3.1 y 4.1; marcó 5.2 (IA 5 ✅ en `plan_m2.md`), sincronizó la spec `client-agent` y archivó `escalate-to-human`. Anotó la limitación de los 5 minutos en `dudas_pendientes.md` H1. Creó la propuesta `per-day-business-hours` (solo planificación). Deja el turno libre. |
+| 2026-12-06 13:00 | Claude (sesión de aprendizaje de la IA) | Toma el turno para la propuesta de IA 3 (guardrails en el flujo). |
+| 2026-12-06 13:20 | Claude (sesión de aprendizaje de la IA) | Propuesta `guardrails-in-flow` (IA 3): proposal, specs de `input-guardrail`, `output-guardrail` y `client-agent`, design y tasks. Sin código. Deja el turno libre. |
+| 2026-12-06 13:30 | Claude (sesión de aprendizaje de la IA) | Toma el turno: aplica `guardrails-in-flow` y después `per-day-business-hours`. |
+| 2026-12-06 14:00 | Claude (sesión de aprendizaje de la IA) | Reconstruye el contenedor `api` (`up -d --build --wait api`) para probar `guardrails-in-flow` (apagado y prueba manual). |
+| 2026-12-06 14:15 | Claude (sesión de aprendizaje de la IA) | Reconstruye `api` dos veces más para probar el prompt ajustado. |
+| 2026-12-06 14:30 | Claude (sesión de aprendizaje de la IA) | Reconstruye `api` para la prueba manual final de `guardrails-in-flow`. |
+| 2026-12-06 14:45 | Claude (sesión de aprendizaje de la IA) | Reconstruye `api` tras corregir el falso positivo «sin embargo» del guardrail de salida. |
+| 2026-12-06 15:00 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` (la prueba manual registró el acuerdo AC-00002) para la corrida final de tests. |
+| 2026-12-06 15:05 | Claude (sesión de aprendizaje de la IA) | `guardrails-in-flow`: 7/10 (faltan la revisión conjunta de 3.1 y 5.1 y marcar IA 3). Empieza a aplicar `per-day-business-hours`. |
+| 2026-12-06 15:30 | Claude (sesión de aprendizaje de la IA) | `per-day-business-hours`: aplica la migración `0004` a la base local (prueba `downgrade 0003` y `upgrade` otra vez) y reconstruye `api`. |
+| 2026-12-06 15:40 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` (acuerdo en memoria de la corrida anterior de tests). |
+| 2026-12-06 15:50 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` otra vez para la corrida completa (350 tests en verde). |
+| 2026-12-06 16:10 | Claude (sesión de aprendizaje de la IA) | Reconstruye `web` (`up -d --build --wait web`) con el formulario de horario por día. |
+| 2026-12-06 16:20 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` para la corrida final de `per-day-business-hours`. |
+| 2026-12-06 16:30 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` dos veces más para corridas completas de tests. |
+| 2026-12-06 16:35 | Claude (sesión de aprendizaje de la IA) | `guardrails-in-flow` 7/10 y `per-day-business-hours` 9/10, ambos esperando revisión del usuario. 352 tests de integración en verde. Deja el turno libre. |
+| 2026-12-06 16:55 | Claude (sesión de aprendizaje de la IA) | El usuario aprobó 3.1 y 5.1 de `guardrails-in-flow`; IA 3 ✅ en `plan_m2.md`, specs sincronizadas y cambio archivado. Deja el turno libre. |
+| 2026-12-06 17:20 | Claude (sesión de aprendizaje de la IA) | Archivó `per-day-business-hours` (6.1 confirmada por el usuario). Propuesta `public-workflow` (IA 4 + IA 6), sin código. Deja el turno libre. |
+| 2026-12-06 17:40 | Claude (sesión de aprendizaje de la IA) | Toma el turno: aplica `public-workflow`. |
+| 2026-12-06 18:00 | Claude (sesión de aprendizaje de la IA) | Reconstruye `api` para la prueba manual de `public-workflow`. |
+| 2026-12-06 18:15 | Claude (sesión de aprendizaje de la IA) | Reconstruye `api` tras corregir el falso positivo de Presidio («hola») y el prompt del clasificador. |
+| 2026-12-06 18:25 | Claude (sesión de aprendizaje de la IA) | Reconstruye `api` tras ajustar la definición de fuera de dominio del clasificador. |
+| 2026-12-06 18:35 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` para la corrida final de `public-workflow`. |
+| 2026-12-06 18:40 | Claude (sesión de aprendizaje de la IA) | `public-workflow` 4/6, esperando la revisión del prompt del clasificador. 368 tests en verde. Deja el turno libre. |

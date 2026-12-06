@@ -7,6 +7,7 @@ rules still mask everything except names: when in doubt, mask.
 
 import logging
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -158,11 +159,50 @@ def _detect_with_presidio(text: str) -> list[_Span]:
 
 
 _NAME_WORD = re.compile(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}")
+# Chat words spaCy has tagged as a person at the start of a message ("Hola", "Muéstrame").
+_NOT_NAMES = frozenset(
+    {
+        "hola",
+        "holi",
+        "buenas",
+        "buenos",
+        "buen",
+        "dia",
+        "dias",
+        "tardes",
+        "noches",
+        "gracias",
+        "muestrame",
+        "muestra",
+        "dime",
+        "dame",
+        "quiero",
+        "ayuda",
+        "ayudame",
+        "oye",
+        "ok",
+        "si",
+        "no",
+        "por",
+        "favor",
+        "disculpa",
+        "perdon",
+        "saludos",
+        "hello",
+        "hi",
+    }
+)
 
 
 def _plausible_name(value: str) -> bool:
-    # spaCy sometimes tags the currency symbol "S/" as a person: a name needs a real word.
-    return bool(_NAME_WORD.search(value))
+    """A name needs a real word ("S/" was tagged as a person) that is not a chat word."""
+    words = (_plain(w) for w in _NAME_WORD.findall(value))
+    return any(w not in _NOT_NAMES for w in words)
+
+
+def _plain(word: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", word.lower())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
 def _detect_with_rules(text: str) -> list[_Span]:

@@ -24,7 +24,7 @@ from cleo.infrastructure.models import (
     UserRole,
 )
 from cleo.infrastructure.settings import get_settings
-from cleo.infrastructure.tenants import read_tenant_file
+from cleo.infrastructure.tenants import hours_to_json, read_tenant_file
 
 
 def parse_faq(markdown: str) -> list[tuple[str, str]]:
@@ -46,7 +46,6 @@ async def seed_tenant(sessions: async_sessionmaker[AsyncSession], path: Path) ->
         if existing is not None:
             return False
 
-        hours = raw.support.business_hours
         tenant = Tenant(
             slug=raw.id,
             name=raw.display_name,
@@ -54,9 +53,7 @@ async def seed_tenant(sessions: async_sessionmaker[AsyncSession], path: Path) ->
             assistant_name=raw.assistant_name,
             timezone=raw.timezone,
             chat_color=raw.chat_color,
-            business_days=list(hours.days),
-            opens_at=hours.opens,
-            closes_at=hours.closes,
+            business_hours=hours_to_json(raw.support.business_hours),
             phone=raw.support.phone,
             whatsapp=raw.support.whatsapp,
             email=raw.support.email,

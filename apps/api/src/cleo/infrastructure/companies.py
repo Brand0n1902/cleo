@@ -6,13 +6,9 @@ from uuid import UUID
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from cleo.application.companies import (
-    DEFAULT_BUSINESS_DAYS,
-    DEFAULT_CLOSES_AT,
-    DEFAULT_OPENS_AT,
-    CompanyData,
-)
+from cleo.application.companies import DEFAULT_BUSINESS_HOURS, CompanyData
 from cleo.infrastructure.models import Tenant, User
+from cleo.infrastructure.tenants import hours_to_json
 from cleo.infrastructure.users import friendly_integrity_errors
 
 
@@ -60,9 +56,7 @@ async def create_company(
             description=data.description,
             assistant_name=assistant_name,
             timezone=timezone,
-            business_days=list(DEFAULT_BUSINESS_DAYS),
-            opens_at=DEFAULT_OPENS_AT,
-            closes_at=DEFAULT_CLOSES_AT,
+            business_hours=hours_to_json(DEFAULT_BUSINESS_HOURS),
         )
         session.add(tenant)
         await session.flush()

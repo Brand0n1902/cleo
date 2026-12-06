@@ -4,12 +4,20 @@ Checks raise InvalidSettings with a Spanish message the platform shows as is.
 """
 
 import re
-from datetime import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel
 
+from cleo.domain.tenant import DayHours
+
 DAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
+DAY_NAMES = dict(
+    zip(
+        DAYS,
+        ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"),
+        strict=True,
+    )
+)
 # White text on the chat color must be readable (docs/diseno.md §1 and §7).
 MIN_CONTRAST = 4.5
 _HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -28,9 +36,7 @@ class ProfileIn(BaseModel):
     assistant_name: str
     chat_color: str
     timezone: str
-    business_days: list[str]
-    opens_at: time
-    closes_at: time
+    business_hours: list[DayHours]
     phone: str = ""
     whatsapp: str = ""
     email: str = ""
@@ -76,15 +82,21 @@ def check_profile(profile: ProfileIn) -> ProfileIn:
         ZoneInfo(clean.timezone)
     except (ZoneInfoNotFoundError, ValueError):
         raise InvalidSettings("Elige una zona horaria válida.") from None
-    days = [day.upper() for day in clean.business_days]
-    if not days:
+    hours = [h.model_copy(update={"day": h.day.upper()}) for h in clean.business_hours]
+    if not hours:
         raise InvalidSettings("Elige al menos un día de atención.")
+    days = [h.day for h in hours]
     if any(day not in DAYS for day in days) or len(set(days)) != len(days):
         raise InvalidSettings("Los días de atención no son válidos.")
-    if clean.opens_at >= clean.closes_at:
-        raise InvalidSettings("La hora de apertura debe ser anterior a la de cierre.")
+    for h in hours:
+        if h.opens >= h.closes:
+            raise InvalidSettings(
+                f"El {DAY_NAMES[h.day]}, la hora de apertura debe ser anterior a la de cierre."
+            )
     # Days keep the week's order, whatever order they came in.
-    return clean.model_copy(update={"business_days": [d for d in DAYS if d in days]})
+    return clean.model_copy(
+        update={"business_hours": sorted(hours, key=lambda h: DAYS.index(h.day))}
+    )
 
 
 def check_chat_color(color: str) -> None:

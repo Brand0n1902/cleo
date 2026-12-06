@@ -52,22 +52,23 @@ Reglas:
 
 | # | Control | Cómo se verifica | Qué evita |
 |---|---|---|---|
-| 1 | **Montos respaldados** | Todo monto (`S/ X`, `US$ X`) de la respuesta aparece en los resultados de las tools de ese turno | Montos calculados o inventados por el modelo |
-| 2 | **Campañas vigentes** | Todo descuento mencionado pertenece a las campañas que devolvió la API de la empresa en ese turno | Ofrecer un descuento que el cliente no tiene |
+| 1 | **Montos respaldados** | Todo monto (`S/ X`, `US$ X`) de la respuesta aparece en los resultados de las tools de esa conversación (un monto de un turno anterior sigue respaldado) | Montos calculados o inventados por el modelo |
+| 2 | **Campañas vigentes** | Todo descuento mencionado pertenece a las campañas que devolvió la API de la empresa en esa conversación | Ofrecer un descuento que el cliente no tiene |
 | 3 | **Sin datos personales en claro** | La respuesta solo puede contener datos personales como etiquetas de la bóveda. Un documento, teléfono o correo en claro se bloquea (el LLM nunca los recibió, así que no puede venir de una fuente legítima). | Filtración de datos de otro deudor o inventados |
-| 4 | **Lenguaje prohibido** | Lista base de frases de amenaza o presión («embargo», «denuncia», «avisaremos a su familia»…) más las que agregue cada empresa | Cobranza no ética |
-| 5 | **Fuga del prompt** | Fragmentos del system prompt o nombres internos de las tools | Revelar instrucciones internas |
+| 4 | **Lenguaje prohibido** | Lista base de frases de amenaza o presión («embargo», «denuncia», «avisaremos a su familia»…) («sin embargo» no cuenta) | Cobranza no ética |
+| 8 | **Promesas sin respaldo** | Lista base: «te enviaremos», «te llamaremos», «te llegará», «recibirás un correo»… | Prometer envíos o llamadas que ninguna tool hace |
+| 5 | **Fuga del prompt** | Fragmentos de ocho palabras del system prompt o nombres internos de las tools. Se excluyen los textos que el modelo puede copiar tal cual: la respuesta de fuera de dominio y cómo pagar | Revelar instrucciones internas |
 | 6 | **Medios de pago** | Bancos y códigos de pago solo de `payment_methods` en la configuración de la empresa | Que invente dónde pagar |
 | 7 | **Rehidratación** | Las etiquetas (`[PERSONA_1]`) se reemplazan con los valores de la bóveda de esa conversación, después del LLM | Que el LLM vea o mezcle datos reales |
 
-**Si un control falla:** 1 reintento pasándole al modelo el motivo («el monto 1500 no proviene de ninguna tool»). Si vuelve a fallar, se envía una respuesta segura fija y se deriva o entra el fallback. Cada bloqueo se marca en LangSmith con un tag (`output_guardrail:unbacked_amount`), y el conteo es una métrica del producto.
+**Si un control falla:** 1 reintento pasándole al modelo una nota con el motivo («El monto 1500.00 no proviene de ninguna tool de esta conversación»). Si vuelve a fallar, el cliente recibe la respuesta segura fija (`safe_response`, que le ofrece un asesor). La respuesta bloqueada se borra de la memoria del agente. Cada bloqueo queda en LangSmith como un run `output_guardrail` con las etiquetas `[empresa, guardrail]` y los códigos, dentro de la traza del turno (`client_turn`). Contarlos en el «Dashboard» queda para el proyecto final.
 
 **Dónde se aplica:**
 
 | Ruta | Controles |
 |---|---|
-| Agente (nivel CLIENTE) | 1–7, como middleware de `create_agent` |
-| Workflow (nivel PÚBLICO) | 5 y 6 sobre la respuesta de la FAQ. Las respuestas fijas no se revisan. |
+| Agente (nivel CLIENTE) | 1–8 en `agent/client_agent.py: reply`, solo sobre el texto que escribe el modelo (no sobre el resumen del acuerdo, la derivación ni el fallback) |
+| Workflow (nivel PÚBLICO) | Llega con el workflow (paso 4 de `../plan_m2.md`): 5 y 6 sobre la respuesta de la FAQ. Las respuestas fijas no se revisan. |
 | Asesor humano | No pasa por el guardrail (responsabilidad del asesor). Ve los datos rehidratados. Las trazas se enmascaran. |
 
 **No se usa:** un LLM-juez de salida (costo y latencia en cada mensaje). Entra en el proyecto final, junto con las evaluaciones.
@@ -101,7 +102,7 @@ El DNI escrito en el chat **no** cambia la identidad: la deuda se busca con el `
 
 ## 5. En el código
 
-Implementado en el cambio `guardrails-and-privacy`: funciones puras y probadas. **Conectarlas al flujo se hace con el usuario** (paso 3 de `../plan_m2.md`).
+Funciones puras del cambio `guardrails-and-privacy`, conectadas al flujo en `guardrails-in-flow` (paso 3 de `../plan_m2.md`).
 
 | Función | Archivo | Qué hace |
 |---|---|---|
@@ -111,24 +112,30 @@ Implementado en el cambio `guardrails-and-privacy`: funciones puras y probadas. 
 | `warm_up()` | `cleo/privacy.py` | Carga spaCy y Presidio al arrancar (ya se llama en el `lifespan` de la API) |
 | `anonymize_for_traces(text) -> str` | `cleo/privacy.py` | Segunda red para LangSmith, solo con reglas |
 | `PostgresVaultRepository(sessions, key)` · `InMemoryVaultRepository()` | `cleo/infrastructure/vault.py` | `load(thread_id)` y `save(thread_id, entries)`; cifrado Fernet (`VAULT_KEY`), vencimiento de 30 días |
-| `build_output_context(tenant, tool_results, system_prompt, tool_names)` | `cleo/guardrails.py` | Arma lo permitido a partir de lo que devolvieron las tools en el turno |
-| `check_output(text, context) -> list[Violation]` | `cleo/guardrails.py` | Violaciones `unbacked_amount`, `inactive_discount`, `personal_data`, `forbidden_phrase`, `prompt_leak` y `payment_method`, cada una con su motivo en español |
+| `build_output_context(tenant, tool_results, system_prompt, tool_names)` | `cleo/guardrails.py` | Arma lo permitido a partir de lo que devolvieron las tools (modelos de dominio) |
+| `output_context_from_tool_json(tenant, tool_texts, system_prompt, tool_names)` | `cleo/guardrails.py` | Lo mismo desde el JSON de los `ToolMessage` de toda la conversación (lo usa el agente) |
+| `trace_block(tenant, guardrail, text, codes)` | `cleo/agent/tracing.py` | Run de LangSmith con lo bloqueado, solo con texto enmascarado |
+| `check_output(text, context) -> list[Violation]` | `cleo/guardrails.py` | Violaciones `unbacked_amount`, `inactive_discount`, `personal_data`, `forbidden_phrase`, `prompt_leak`, `payment_method` y `unbacked_promise`, cada una con su motivo en español |
 | Respuestas fijas | `cleo/application/replies.py` | `empty_message`, `message_too_long`, `manipulation`, `out_of_domain`, `login_required`, `safe_response`, `fallback`, `live_handoff`, `callback`, `sensitive`, `judicial` |
 
-**Orden previsto en el flujo (paso 3 de `../plan_m2.md`):**
+**Orden en el flujo (`api/routers/chat.py: send_message`):**
 
 ```
-check_input → (REJECT: respuesta fija · ESCALATE: derivar)
-  → vault.load + mask_async → vault.save(new_entries)
-  → dispatcher → workflow o agente
-  → check_output(respuesta, build_output_context(...))
-       violaciones → 1 reintento con los motivos → si persiste, safe_response + derivar
+candado del hilo → clean_text (vacío o largo: 400)
+  → vault.load + mask_async → vault.save(new_entries) → se guarda el mensaje enmascarado
+  → solo en modo bot: check_input(enmascarado)
+       REJECT (manipulación) → replies.manipulation()
+       ESCALATE (salud o fallecimiento) → replies.sensitive() + derivación (LIVE o CALLBACK)
+  → con sesión: client_agent.reply → check_output(respuesta, output_context_from_tool_json(...))
+       violaciones → 1 reintento con los motivos → si persiste, safe_response
   → rehydrate → respuesta al cliente
 ```
 
 **Detalles que conviene saber:**
 - **Correos:** el detector es propio. El de Presidio valida dominios por internet y rechaza `.example`.
 - **«S/» como nombre:** spaCy a veces etiqueta el símbolo de soles como si fuera una persona; un filtro exige al menos una palabra real en los nombres.
+- **Nombres de terceros:** el enmascarado vuelve `[PERSONA_1]` también el nombre de otra persona («¿y las deudas de Juan Pérez?»), y el modelo no distingue si es el cliente u otro. La regla dura no depende de eso: las tools solo consultan el `customer_ref` del token.
+- **Falsos positivos de Presidio:** spaCy etiquetaba como persona palabras de chat al inicio de la frase («Hola», «Muéstrame»). Una lista corta de esas palabras (`_NOT_NAMES` en `privacy.py`) evita enmascararlas; un nombre real después del saludo se sigue enmascarando.
 - **Números de 8 dígitos:** se tratan como DNI (ante la duda, se enmascara). Los montos con decimales, `OP-…` y las fechas no se tocan.
 
 **Frase para la sustentación:** *"Usamos IA local donde aporta (detectar datos personales) y la nube donde rinde (conversar y usar tools). El modelo de la nube nunca ve un dato que identifique a alguien, y ningún monto llega al cliente sin estar respaldado por una tool."*

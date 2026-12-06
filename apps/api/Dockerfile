@@ -27,4 +27,4 @@ USER cleo
 
 EXPOSE 8000
 # Single instance: migrating and seeding the demo data at startup is acceptable (both idempotent).
-CMD ["sh", "-c", "alembic upgrade head && python -m cleo.infrastructure.seed && uvicorn cleo.api.app:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && python -m cleo.infrastructure.seed && exec uvicorn cleo.api.app:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 5"]

@@ -36,20 +36,6 @@ class ChatMessage:
     advisor_name: str | None = None
 
 
-async def bot_reply(tenant: Tenant, thread_id: UUID, customer_ref: str | None, text: str) -> str:
-    """What Cléo answers at the PÚBLICO level (no session) while the thread is in BOT mode.
-
-    With a session the CLIENTE agent answers instead (api/routers/chat.py). The dispatcher and
-    the PÚBLICO workflow (docs/plan_m2.md, step 4) replace this fixed text. `text` is already
-    masked; `customer_ref` is None here until the dispatcher takes over.
-    """
-    return (
-        f"Hola, soy {tenant.assistant_name}, asistente virtual de {tenant.display_name}. "
-        "Todavía estoy aprendiendo a responder tus consultas. Si quieres, toca «Hablar con una "
-        "persona» y te comunico con alguien del equipo."
-    )
-
-
 def read_identity_token(token: str | None, tenant_slug: str, secret: str | None) -> str | None:
     """The customer_ref of a valid token signed by this company; None means no session.
 
@@ -69,9 +55,14 @@ def read_identity_token(token: str | None, tenant_slug: str, secret: str | None)
 
 
 def is_business_time(tenant: Tenant, now: datetime) -> bool:
-    hours = tenant.support.business_hours
+    """Inside today's hours in the company's time zone (each day has its own, e.g. Saturday until
+    13:00)."""
     local = now.astimezone(ZoneInfo(tenant.timezone))
-    return _WEEKDAYS[local.weekday()] in hours.days and hours.opens <= local.time() < hours.closes
+    today = _WEEKDAYS[local.weekday()]
+    return any(
+        d.day == today and d.opens <= local.time() < d.closes
+        for d in tenant.support.business_hours.days
+    )
 
 
 def handoff_kind(tenant: Tenant, someone_available: bool, now: datetime) -> HandoffKind:

@@ -32,10 +32,12 @@ async def make_tenant(session: AsyncSession) -> tuple[uuid.UUID, str]:
         await session.execute(
             text(
                 """
-                INSERT INTO cleo.tenants (slug, name, assistant_name, timezone, business_days,
-                                          opens_at, closes_at, phone)
-                VALUES (:slug, 'Empresa Dir', 'Cléo', 'America/Lima', ARRAY['MON', 'TUE'],
-                        '09:00', '18:00', '01 555 0100')
+                INSERT INTO cleo.tenants (slug, name, assistant_name, timezone, business_hours,
+                                          phone)
+                VALUES (:slug, 'Empresa Dir', 'Cléo', 'America/Lima',
+                        '[{"day": "MON", "opens": "09:00", "closes": "18:00"},
+                          {"day": "SAT", "opens": "09:00", "closes": "13:00"}]',
+                        '01 555 0100')
                 RETURNING id
                 """
             ),
@@ -62,7 +64,10 @@ async def test_active_tenant_by_slug_and_id(session: AsyncSession) -> None:
     assert by_slug is not None
     assert by_slug == by_id
     assert by_slug.display_name == "Empresa Dir"
-    assert by_slug.support.business_hours.days == ("MON", "TUE")
+    assert [(d.day, str(d.closes)) for d in by_slug.support.business_hours.days] == [
+        ("MON", "18:00:00"),
+        ("SAT", "13:00:00"),
+    ]
     assert [m.name for m in by_slug.payment_methods] == ["Primero", "Segundo"]
 
 

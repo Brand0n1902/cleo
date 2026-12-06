@@ -10,20 +10,22 @@ import { FormsModule } from '@angular/forms';
 import { errorMessage } from '../../core/auth.service';
 import { TenantContext } from '../../core/tenant-context';
 import { contrastWithWhite, isHexColor, MIN_CONTRAST } from './contrast';
-import { CompanyProfile, Day, TenantSettingsService } from './tenant-settings.service';
+import { CompanyProfile, Day, DayHours, TenantSettingsService } from './tenant-settings.service';
 
 export const DAYS: readonly { code: Day; label: string }[] = [
-  { code: 'MON', label: 'Lun' },
-  { code: 'TUE', label: 'Mar' },
-  { code: 'WED', label: 'Mié' },
-  { code: 'THU', label: 'Jue' },
-  { code: 'FRI', label: 'Vie' },
-  { code: 'SAT', label: 'Sáb' },
-  { code: 'SUN', label: 'Dom' },
+  { code: 'MON', label: 'Lunes' },
+  { code: 'TUE', label: 'Martes' },
+  { code: 'WED', label: 'Miércoles' },
+  { code: 'THU', label: 'Jueves' },
+  { code: 'FRI', label: 'Viernes' },
+  { code: 'SAT', label: 'Sábado' },
+  { code: 'SUN', label: 'Domingo' },
 ];
+const WEEK = DAYS.map((d) => d.code);
+const DEFAULT_HOURS = { opens: '09:00', closes: '18:00' };
 
 type Editable = Omit<CompanyProfile, 'slug'>;
-type TextField = Exclude<keyof Editable, 'business_days'>;
+type TextField = Exclude<keyof Editable, 'business_hours'>;
 
 @Component({
   selector: 'cleo-profile-form',
@@ -66,13 +68,39 @@ export class ProfileForm {
     this.saved.set(false);
   }
 
+  protected hoursOf(day: Day): DayHours | undefined {
+    return this.profile()?.business_hours.find((h) => h.day === day);
+  }
+
+  /** Turning a day on copies the hours of the previous open day, so a week takes few clicks. */
   protected toggleDay(day: Day): void {
     this.profile.update((p) => {
       if (!p) return p;
-      const has = p.business_days.includes(day);
-      const days = has ? p.business_days.filter((d) => d !== day) : [...p.business_days, day];
-      return { ...p, business_days: DAYS.map((d) => d.code).filter((d) => days.includes(d)) };
+      if (p.business_hours.some((h) => h.day === day)) {
+        return { ...p, business_hours: p.business_hours.filter((h) => h.day !== day) };
+      }
+      const before = p.business_hours.filter((h) => WEEK.indexOf(h.day) < WEEK.indexOf(day));
+      const { opens, closes } = before.at(-1) ?? DEFAULT_HOURS;
+      const hours = [...p.business_hours, { day, opens, closes }];
+      return {
+        ...p,
+        business_hours: hours.sort((a, b) => WEEK.indexOf(a.day) - WEEK.indexOf(b.day)),
+      };
     });
+    this.saved.set(false);
+  }
+
+  protected setHours(day: Day, field: 'opens' | 'closes', value: string): void {
+    this.profile.update((p) =>
+      p
+        ? {
+            ...p,
+            business_hours: p.business_hours.map((h) =>
+              h.day === day ? { ...h, [field]: value } : h,
+            ),
+          }
+        : p,
+    );
     this.saved.set(false);
   }
 
@@ -113,8 +141,11 @@ function withoutSlug(profile: CompanyProfile): Editable {
 function normalize(profile: CompanyProfile): CompanyProfile {
   return {
     ...profile,
-    opens_at: profile.opens_at.slice(0, 5),
-    closes_at: profile.closes_at.slice(0, 5),
+    business_hours: profile.business_hours.map((h) => ({
+      ...h,
+      opens: h.opens.slice(0, 5),
+      closes: h.closes.slice(0, 5),
+    })),
   };
 }
 

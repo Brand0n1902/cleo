@@ -33,7 +33,10 @@ identity:
   token_secret_env: COBRANZAS_DEMO_TOKEN_SECRET   # el secreto vive en una variable de entorno
 
 support:
-  business_hours: { days: [MON, TUE, WED, THU, FRI], from: "09:00", to: "18:30" }
+  business_hours:   # un horario por día; un día que no aparece no tiene atención
+    days:
+      - { day: MON, opens: "09:00", closes: "18:30" }   # … igual de martes a viernes
+      - { day: SAT, opens: "09:00", closes: "13:00" }
   live_handoff_max_wait_minutes: 5
   phone: "01 555 0100"
   whatsapp: "900 000 100"

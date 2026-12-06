@@ -15,11 +15,11 @@ import { Icon } from '../../shared/ui/icon';
     <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       @for (item of sections(); track item.path) {
         <a
-          class="flex min-h-20 items-center gap-3 rounded-xl border border-border p-4 hover:bg-surface"
+          class="flex min-h-20 items-center gap-3 rounded-xl border border-accent/25 bg-accent-soft/40 p-4 shadow-[0_8px_24px_rgb(11_18_32/0.08)] inset-shadow-2xs inset-shadow-white/70 transition-colors hover:border-accent/40 hover:bg-accent-soft/70 dark:shadow-none dark:inset-shadow-white/10"
           [routerLink]="item.path"
         >
           <span
-            class="flex h-10 w-10 items-center justify-center rounded-[10px] bg-accent-soft text-on-accent-soft"
+            class="flex h-10 w-10 items-center justify-center rounded-[10px] bg-bg text-on-accent-soft"
           >
             <cleo-icon [name]="item.icon" />
           </span>

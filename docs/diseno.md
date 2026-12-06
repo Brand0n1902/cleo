@@ -117,6 +117,23 @@ Una sola acción principal por pantalla.
 - **Bandeja:** cada caso en una fila con nombre visible, motivo y tiempo de espera; el seleccionado con fondo `accent-soft`.
 - **Ficha del cliente:** montos con la tipografía de monto destacado; estados con color de estado + texto.
 
+### 5.4 Superficies de vidrio (login e inicio)
+
+El formulario del login y las tarjetas de `/inicio` usan la receta «vidrio con reflejo». El fondo de la pantalla sigue plano; el efecto está en la propia superficie. Ninguna otra pantalla la usa.
+
+| Parte | Clara | Oscura |
+|---|---|---|
+| Relleno | `accent-soft` al 40 % | `accent-soft` al 40 % |
+| Borde | `accent` al 25 % | `accent` al 25 % |
+| Filo de luz (1 px en el borde superior interno) | blanco al 70 % | blanco al 10 % |
+| Sombra | La de elemento flotante (§4) | Ninguna: solo el borde |
+
+- **Tarjetas del inicio:** al pasar el mouse, relleno al 70 % y borde al 40 %, con la transición de §1.7. El recuadro del ícono va sobre `bg`: en `accent-soft` se perdería sobre el relleno.
+- **Formulario del login:** sin estado hover. Los campos y el mensaje de error van sobre `bg` sólido, para que el borde de los campos mantenga 3:1.
+- **Luz detrás del logo (solo login):** un resplandor `accent` difuso, más angosto que el logo, detrás de él. El archivo del logo no se toca (§8).
+
+En Tailwind: `border-accent/25 bg-accent-soft/40 inset-shadow-2xs inset-shadow-white/70 dark:inset-shadow-white/10`, más la sombra de §4 con `dark:shadow-none`.
+
 ## 6. Modo claro y oscuro
 
 | Dónde | Comportamiento |
@@ -147,7 +164,7 @@ Reglas que afectan a la interfaz:
 - En el **logo**, la marca es *cléo* en minúsculas. En los **textos** (documentación, interfaz, respuestas del bot), la marca es **Cléo**, siempre con acento.
 - El logo (solo el nombre) se usa desde 96 px de ancho visible. Por debajo, el símbolo (24 px o más). A 16 px, el favicon con fondo celeste.
 - Espacio libre alrededor del logo: al menos el 25 % de su altura.
-- No deformar, recolorear, quitar el acento, agregar sombras ni degradados.
+- No deformar, recolorear, quitar el acento, agregar sombras ni degradados. Una luz difusa detrás del logo, sin modificar el archivo, no cuenta como sombra; solo se usa en el login (§5.4).
 - Los colores de la marca son los de §2; en las apps se usan como tokens de Tailwind (§9).
 
 ## 9. Tokens para Tailwind v4

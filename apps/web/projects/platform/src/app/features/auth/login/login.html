@@ -1,50 +1,59 @@
-<main class="flex min-h-dvh items-center justify-center bg-surface px-4 py-12">
+<main class="isolate flex min-h-dvh items-center justify-center bg-bg px-4 py-12">
   <div class="w-full max-w-sm">
-    <picture class="mb-8 flex justify-center">
-      <source srcset="brand/cleo-logo-inverso.svg" media="(prefers-color-scheme: dark)" />
-      <img src="brand/cleo-logo-principal.svg" alt="Cléo" width="144" height="72" />
-    </picture>
+    <div class="relative mb-10 flex justify-center">
+      <!-- Backlight: the logo file itself stays untouched (docs/diseno.md §8). -->
+      <span
+        class="pointer-events-none absolute top-1/2 left-1/2 -z-10 h-14 w-32 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/60 blur-xl"
+        aria-hidden="true"
+      ></span>
+      <picture>
+        <source srcset="brand/cleo-logo-inverso.svg" media="(prefers-color-scheme: dark)" />
+        <img src="brand/cleo-logo-principal.svg" alt="Cléo" width="144" height="72" />
+      </picture>
+    </div>
 
     <form
-      class="space-y-5 rounded-xl border border-border bg-bg p-6 md:p-8"
+      class="space-y-6 rounded-xl border border-accent/25 bg-accent-soft/40 p-6 shadow-[0_8px_24px_rgb(11_18_32/0.08)] inset-shadow-2xs inset-shadow-white/70 md:p-8 dark:shadow-none dark:inset-shadow-white/10"
       (ngSubmit)="submit()"
       novalidate
     >
       <div>
-        <h1 class="text-xl font-semibold text-text">Entra a tu plataforma</h1>
-        <p class="mt-1 text-sm text-text-muted">
+        <h1 class="text-2xl font-semibold text-text">Entra a tu plataforma</h1>
+        <p class="mt-2 text-sm text-text-muted">
           Atiende los casos de tus clientes y configura a Cléo.
         </p>
       </div>
 
-      <label class="block">
-        <span class="text-sm font-medium text-text">Correo</span>
-        <input
-          class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
-          type="email"
-          name="email"
-          autocomplete="username"
-          required
-          [ngModel]="email()"
-          (ngModelChange)="email.set($event)"
-        />
-      </label>
+      <div class="space-y-4">
+        <label class="block">
+          <span class="text-sm font-medium text-text">Correo</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            type="email"
+            name="email"
+            autocomplete="username"
+            required
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+          />
+        </label>
 
-      <label class="block">
-        <span class="text-sm font-medium text-text">Contraseña</span>
-        <input
-          class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
-          type="password"
-          name="password"
-          autocomplete="current-password"
-          required
-          [ngModel]="password()"
-          (ngModelChange)="password.set($event)"
-        />
-      </label>
+        <label class="block">
+          <span class="text-sm font-medium text-text">Contraseña</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            required
+            [ngModel]="password()"
+            (ngModelChange)="password.set($event)"
+          />
+        </label>
+      </div>
 
       @if (error(); as message) {
-        <p class="rounded-[10px] bg-surface px-3 py-2 text-sm text-danger" role="alert">
+        <p class="rounded-[10px] bg-bg px-3 py-2 text-sm text-danger" role="alert">
           {{ message }}
         </p>
       }

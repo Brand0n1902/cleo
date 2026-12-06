@@ -61,4 +61,4 @@
 - [x] `.gitignore` con `.env`, `__pycache__/`, `.venv/`, `*.ipynb_checkpoints`.
 - [x] `.env.example` sin valores reales (un solo `.env` en la raíz, fuera de git).
 - [ ] Ningún dato real en el historial de git.
-- [ ] Rehacer el diagrama `arquitectura/cleo_arquitectura.excalidraw` con la arquitectura de producto (paso 9 de `plan_m2.md`).
+- [x] Rehacer el diagrama `arquitectura/cleo_arquitectura.excalidraw` con la arquitectura de producto (2026-12-06; también en `.svg`, en el README).

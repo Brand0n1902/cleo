@@ -3,7 +3,7 @@
 > Vista general del producto: componentes, contratos, flujo conversacional, derivación a humano y datos.
 > Detalle por tema: `integraciones.md` (empresas y conectores), `widget.md`, `concurrencia_y_escalabilidad.md`, `privacidad_y_guardrails.md`, `stack_tecnologico.md`.
 > Qué se construye para el M2 y en qué orden: `../plan_m2.md`.
-> El diagrama `cleo_arquitectura.excalidraw` se deriva de este documento. **Pendiente:** rehacerlo con la arquitectura de producto (el actual muestra el diseño anterior).
+> El diagrama se deriva de este documento: `cleo_arquitectura.excalidraw` (editable), `cleo_arquitectura.svg` (el que muestra el README) y `cleo_arquitectura_preview.png`. Actualizado el 2026-12-06 con la arquitectura del M2. Si se edita en Excalidraw, exportar después el `.svg` y el `.png` con el mismo nombre para que el README no quede desactualizado.
 
 ## 1. Componentes
 

@@ -68,7 +68,7 @@ P1 y P2 van en serie. De P3 a P8 se construyen en paralelo con contratos fijados
 
 ## 5. Al final
 
-- Rehacer el diagrama `arquitectura/cleo_arquitectura.excalidraw` desde `propuesta_arquitectura.md`.
+- ~~Rehacer el diagrama `arquitectura/cleo_arquitectura.excalidraw` desde `propuesta_arquitectura.md`.~~ Hecho el 2026-12-06 (también en `.svg`, en el README).
 - Archivar los cambios de OpenSpec de la IA. Los de la base y del carril de plataforma ya están archivados (2026-12-04).
 - **Si sobra tiempo:** límite de mensajes en el nivel PÚBLICO y una prueba de carga corta con k6.
 
@@ -111,4 +111,4 @@ P1 y P2 van en serie. De P3 a P8 se construyen en paralelo con contratos fijados
 | IA 5. `escalate_to_human` | ✅ |
 | IA 6. `bot_reply` conectado | ✅ |
 | OpenSpec de la IA archivado | ✅ |
-| Diagrama | ⬜ |
+| Diagrama | ✅ |

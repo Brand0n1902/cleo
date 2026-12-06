@@ -166,6 +166,6 @@ docs/                  documentación
 | `docs/arquitectura/concurrencia_y_escalabilidad.md` | Cuellos de botella, choques de concurrencia y cómo escalar |
 | `docs/arquitectura/privacidad_y_guardrails.md` | Enmascarado, bóveda, rehidratación y guardrails |
 | `docs/arquitectura/stack_tecnologico.md` | Stack, estructura, capas, reglas contra la sobreingeniería y glosario |
-| `docs/arquitectura/cleo_arquitectura.excalidraw` | Diagrama (pendiente de rehacer con la arquitectura de producto) |
+| `docs/arquitectura/cleo_arquitectura.excalidraw` | Diagrama editable de la arquitectura del M2 (también `.svg`, que muestra el README, y `_preview.png`) |
 
 Si la arquitectura cambia, se actualiza primero el `.md` y después el diagrama.

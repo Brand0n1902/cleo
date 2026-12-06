@@ -2,7 +2,7 @@
 
 **Asistente de atención al cliente para empresas de cobranza.** Proyecto integrador M2 · Ingeniería de Inteligencia Artificial.
 
-> Estado: **construyendo el M2** (entrega 2026-12-07). Listos: la plataforma de la empresa (acceso por roles, «Mi empresa», «Integraciones», «Bandeja», «Dashboard», «Usuarios», «Empresas»), el widget con la web de demostración, el modelo de cobranza, los conectores, los guardrails y la privacidad. En curso, con el usuario: la arquitectura de IA (agente, memoria, dispatcher y workflow). Mientras tanto, el bot responde con un texto fijo y ofrece hablar con una persona. Orden y avance: [`docs/plan_m2.md`](docs/plan_m2.md).
+> Estado: **M2 completo** (entrega 2026-12-07). La plataforma de la empresa (acceso por roles, «Mi empresa», «Integraciones», «Bandeja», «Dashboard», «Usuarios», «Empresas»), el widget con la web de demostración y la IA: guardrails y privacidad en el flujo, dispatcher, workflow PÚBLICO, agente CLIENTE con tools, memoria con resumen, derivación a una persona y trazas en LangSmith. Orden y avance: [`docs/plan_m2.md`](docs/plan_m2.md).
 
 ## Qué es
 
@@ -20,6 +20,20 @@ Cada empresa de cobranza inserta Cléo en su web como un **widget de chat** y lo
 - **Privacidad:** los datos personales se enmascaran localmente (Presidio + spaCy) antes de llegar al LLM (Ley 29733).
 - **Guardrails en código:** ningún monto sin respaldo de una tool, cobranza ética, solo campañas vigentes.
 - **Concurrencia y escala:** API sin estado en memoria; un mensaje a la vez por conversación, acuerdos sin duplicados y casos que no pueden tomar dos asesores, todo con PostgreSQL.
+
+## Arquitectura
+
+![Arquitectura de Cléo en el M2: la web de la empresa, cleo-api con guardrails, dispatcher, workflow PÚBLICO y agente CLIENTE, la plataforma de los asesores, PostgreSQL, OpenAI y LangSmith](docs/arquitectura/cleo_arquitectura.svg)
+
+Cómo leerlo:
+
+1. **Entrada.** Cada mensaje del widget pasa por el candado de su conversación y por el guardrail de entrada, que enmascara los datos personales antes de cualquier LLM.
+2. **Dispatcher.** Decide en código: con un token válido de la empresa atiende el **agente CLIENTE**; sin token, el **workflow PÚBLICO**.
+3. **Workflow PÚBLICO.** El LLM solo clasifica el mensaje y el código responde: textos fijos o la FAQ de la empresa tal cual.
+4. **Agente CLIENTE.** Consulta las APIs de la empresa con tools y conversa; cada respuesta pasa por el guardrail de salida antes de llegar al cliente.
+5. **Derivación.** Desde cualquier camino el chat puede pasar a un asesor, que lo continúa en la plataforma.
+
+El detalle y las decisiones están en [`docs/arquitectura/propuesta_arquitectura.md`](docs/arquitectura/propuesta_arquitectura.md). El diagrama se edita en [`cleo_arquitectura.excalidraw`](docs/arquitectura/cleo_arquitectura.excalidraw) (excalidraw.com → *Open*).
 
 ## Stack
 

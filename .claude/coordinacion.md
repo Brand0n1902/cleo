@@ -45,7 +45,7 @@
 3. **IA 4.** Dispatcher + workflow PÚBLICO.
 4. ~~**IA 5.** `escalate_to_human`~~ ✅. Limitación anotada en `dudas_pendientes.md` H1: la derivación en vivo no pasa a pedido de contacto si nadie la toma en 5 minutos.
 5. **IA 6.** `bot_reply` conectado y prueba de punta a punta.
-6. Archivar el OpenSpec de la IA y rehacer el diagrama.
+6. ~~Archivar el OpenSpec de la IA y rehacer el diagrama.~~ ✅ (diagrama en `.excalidraw`, `.svg` y README).
 
 ### Pendientes menores
 
@@ -101,3 +101,5 @@
 | 2026-12-06 20:05 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` y reconstruye `api` para la verificación final de `conversation-summary`. |
 | 2026-12-06 20:10 | Claude (sesión de aprendizaje de la IA) | `conversation-summary` 4/6, esperando la revisión del prompt del resumen. 372 tests en verde. Deja el turno libre. |
 | 2026-12-06 20:20 | Claude (sesión de aprendizaje de la IA) | El usuario aprobó el prompt del resumen; IA 2 y «OpenSpec de la IA archivado» ✅ en `plan_m2.md`, spec sincronizada y `conversation-summary` archivado. Toda la IA del M2 terminada. |
+| 2026-12-06 20:40 | Claude (sesión de aprendizaje de la IA) | Toma el turno: rehace el diagrama de arquitectura y lo agrega al README. |
+| 2026-12-06 20:55 | Claude (sesión de aprendizaje de la IA) | Rehízo el diagrama (`cleo_arquitectura.excalidraw`, `.svg` y `_preview.png`), lo agregó al README (sección «Arquitectura» y estado del M2) y marcó Diagrama ✅ en `plan_m2.md`. Todo el plan del M2 en ✅. Deja el turno libre. |

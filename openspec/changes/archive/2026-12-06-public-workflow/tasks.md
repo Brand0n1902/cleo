@@ -8,7 +8,7 @@
 
 ## 2. El workflow (D1, D2, D3, D4, D6)
 
-- [ ] 2.1 `agent/public_workflow.py`: `PublicIntent`, el prompt del clasificador con las preguntas numeradas y `reply(tenant, text, faq, model=None) -> str | Escalation` con las ramas de D4, la respuesta segura ante errores y el run `public_turn`. Verifica: en `tests/test_public_workflow.py`, con el modelo falso devolviendo cada intención, las cinco ramas dan el texto esperado; un `faq_number` inexistente da `no_faq_match`; un error del modelo da `safe_response`; el prompt incluye las preguntas y no las respuestas de la FAQ. Revisión conjunta del prompt del clasificador con el usuario.
+- [x] 2.1 `agent/public_workflow.py`: `PublicIntent`, el prompt del clasificador con las preguntas numeradas y `reply(tenant, text, faq, model=None) -> str | Escalation` con las ramas de D4, la respuesta segura ante errores y el run `public_turn`. Verifica: en `tests/test_public_workflow.py`, con el modelo falso devolviendo cada intención, las cinco ramas dan el texto esperado; un `faq_number` inexistente da `no_faq_match`; un error del modelo da `safe_response`; el prompt incluye las preguntas y no las respuestas de la FAQ. Revisión conjunta del prompt del clasificador con el usuario.
 
 ## 3. Conectar al chat (D5)
 
@@ -21,6 +21,6 @@
   - Primero «hola» caía en fuera de dominio: **Presidio lo enmascaraba como `[PERSONA_1]`**. Corregido en `privacy.py` (palabras de chat que no son nombres), con tests.
   - Primero «oficinas en Cusco» elegía una pregunta de la FAQ parecida y después caía en fuera de dominio: se ajustaron en el prompt las definiciones de FAQ (la pregunta debe preguntar lo mismo) y de fuera de dominio (nada sobre la empresa).
   - La FAQ guardada de la demo dice el horario sin el sábado (la semilla no toca una empresa existente): se edita en «Mi empresa».
-- [ ] 4.2 Docs: `docs/arquitectura/propuesta_arquitectura.md` (workflow PÚBLICO tal como quedó: cinco intenciones, respuesta de la FAQ tal cual, sin `search_faq` para CLIENTE todavía) y `docs/plan_m2.md` §7 (IA 4 e IA 6). Verifica: los docs dicen lo mismo que el código.
+- [x] 4.2 Docs: `docs/arquitectura/propuesta_arquitectura.md` (workflow PÚBLICO tal como quedó: cinco intenciones, respuesta de la FAQ tal cual, sin `search_faq` para CLIENTE todavía) y `docs/plan_m2.md` §7 (IA 4 e IA 6). Verifica: los docs dicen lo mismo que el código.
 - [x] 4.3 `uv run ruff check .`, `uv run mypy` y `uv run pytest` (con y sin `TEST_DATABASE_URL`). Verifica: los tres en verde.
   **Resultado:** ruff y mypy limpios; 254 tests sin base y 368 con Postgres.

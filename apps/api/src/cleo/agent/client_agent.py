@@ -12,7 +12,7 @@ from typing import Any
 from uuid import UUID
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langchain.agents.middleware import HumanInTheLoopMiddleware, SummarizationMiddleware
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, RemoveMessage, ToolMessage
@@ -23,6 +23,7 @@ from langgraph.types import Command
 from langsmith import trace
 
 from cleo import guardrails
+from cleo.agent.memory import make_summarizer, tool_data_in
 from cleo.agent.prompts import client_system_prompt
 from cleo.agent.tools import ClientContext, client_tools, escalate_to_human
 from cleo.agent.tracing import trace_block
@@ -37,6 +38,10 @@ MODEL = "openai:gpt-4o-mini"
 MAX_REGISTER_ATTEMPTS = 3
 # Times the model may rewrite an answer the output guardrail blocked, before the safe answer.
 MAX_OUTPUT_RETRIES = 1
+# Memory: past this size the older messages become a two-part summary (agent/memory.py); the
+# newest ones stay whole. A debts JSON weighs far more than a «sí», hence tokens, not messages.
+SUMMARY_TRIGGER_TOKENS = 4000
+SUMMARY_KEEP_MESSAGES = 12
 
 
 @dataclass(frozen=True)
@@ -58,16 +63,24 @@ def build_client_agent(
     model: BaseChatModel | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     """model=None uses OpenAI; tests pass a fake model so they never reach the network."""
+    llm = model or init_chat_model(MODEL, temperature=0)
     return create_agent(
-        model or init_chat_model(MODEL, temperature=0),
+        llm,
         tools=client_tools(available),
         system_prompt=client_system_prompt(tenant, today),
         context_schema=ClientContext,
         middleware=[
+            SummarizationMiddleware(
+                llm,
+                trigger=("tokens", SUMMARY_TRIGGER_TOKENS),
+                keep=("messages", SUMMARY_KEEP_MESSAGES),
+                summarizer=make_summarizer(llm),
+                trim_tokens_to_summarize=None,  # the summarizer needs the tools' results too
+            ),
             # Stops the graph right before register_agreement runs and waits for a decision.
             HumanInTheLoopMiddleware(
                 interrupt_on={"register_agreement": {"allowed_decisions": ["approve", "reject"]}}
-            )
+            ),
         ],
         checkpointer=checkpointer,
     )
@@ -168,10 +181,12 @@ async def _turn(
 def _output_context(
     tenant: Tenant, available: frozenset[str], today: date, messages: list[AnyMessage]
 ) -> guardrails.OutputContext:
-    """What the answer may mention: whatever the tools returned in the whole conversation."""
+    """What the answer may mention: whatever the tools returned in the whole conversation,
+    including the results a memory summary kept word for word."""
+    tool_texts = [str(m.text) for m in messages if isinstance(m, ToolMessage)]
     return guardrails.output_context_from_tool_json(
         tenant,
-        (str(m.text) for m in messages if isinstance(m, ToolMessage)),
+        [*tool_texts, *tool_data_in(messages)],
         _secret_instructions(client_system_prompt(tenant, today), tenant),
         (t.name for t in client_tools(available)),
     )

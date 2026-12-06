@@ -6,6 +6,7 @@ import pytest
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
+from cleo.agent import client_agent
 from cleo.agent.client_agent import Escalation, reply
 from cleo.agent.prompts import client_system_prompt
 from cleo.agent.tools import COMPANY_TOOLS, ClientContext, client_tools
@@ -224,3 +225,25 @@ async def test_the_exact_out_of_domain_answer_is_not_a_prompt_leak(chat: Chat) -
     answer = await chat.say("¿quién ganó el partido?", model(AIMessage(fixed)))
 
     assert answer == fixed
+
+
+async def test_after_the_summary_a_known_amount_needs_no_tool_call(
+    chat: Chat, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await chat.say("¿cuánto debo?", model(calls("get_debts"), AIMessage("Debes S/ 4,850.75")))
+    monkeypatch.setattr(client_agent, "SUMMARY_TRIGGER_TOKENS", 50)
+    monkeypatch.setattr(client_agent, "SUMMARY_KEEP_MESSAGES", 2)
+
+    # First the summary of the old messages, then the answer: no get_debts call in between.
+    answer = await chat.say(
+        "¿cuánto era?",
+        model(AIMessage("El cliente consultó sus deudas."), AIMessage("Eran S/ 4,850.75")),
+    )
+
+    assert answer == "Eran S/ 4,850.75"  # backed by the summary's tool data
+    saved = await memory(chat)
+    assert saved[0].startswith("Here is a summary of the conversation to date:")
+    assert "El cliente consultó sus deudas." in saved[0]
+    assert '"pending_amount": "S/ 4,850.75"' in saved[0]
+    assert saved[-1] == "Eran S/ 4,850.75"
+    assert len(saved) == 4  # summary + the 2 kept messages + the new answer

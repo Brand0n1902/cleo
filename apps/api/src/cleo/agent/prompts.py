@@ -75,3 +75,18 @@ fallecimiento, no negocies ni le respondas tú: deriva la conversación a una pe
 herramienta, con un motivo breve en español para el asesor y sin datos personales (por ejemplo, \
 «El cliente disputa la deuda»). El sistema le avisará al cliente; no escribas nada más.
 """
+
+
+# Part 1 of the memory summary (agent/memory.py); part 2, the tools' data, is copied by code.
+SUMMARY_PROMPT = """\
+You summarize the older part of a chat between a debtor and the collection assistant, so the \
+assistant can keep negotiating without the full history. Write in Spanish, at most six short \
+lines, only with facts from the chat:
+- what the customer wants;
+- what they chose: debt id, campaign id, number of installments and first payment date;
+- whether they confirmed or registered an agreement, and its number;
+- what is still pending.
+Write the real ids, number of installments and dates (for example: «Eligió la deuda D-1, la \
+campaña C-1, en 3 cuotas, primer pago el 20 de diciembre»). Never write money amounts or \
+percentages: the tools' data is kept separately, word for word. Never invent placeholders in \
+brackets; only keep a bracket tag such as [PERSONA_1] if it appears in the chat."""

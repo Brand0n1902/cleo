@@ -88,7 +88,11 @@ Mensaje del widget (tenant, thread_id, texto, token?)
             get_debts() · get_campaigns(debt_id) · get_cna_status()
             quote_agreement(debt_id, campaign_id, installments)
             register_agreement(debt_id, campaign_id, installments, first_payment_date)  ← ④ confirmación
-          ⑤ memoria: checkpointer Postgres por thread_id + resumen (middleware)
+          ⑤ memoria: checkpointer Postgres por thread_id + resumen (SummarizationMiddleware a los
+            4000 tokens, conserva los últimos 12 mensajes). Resumen en dos partes (agent/memory.py):
+            la conversación, escrita por el modelo y sin montos, y el último resultado de cada
+            tool, copiado por el código tal cual (el guardrail los sigue tomando como respaldados
+            y el agente no vuelve a consultarlos)
           límites: recursion_limit, temperature = 0
   │
   ▼

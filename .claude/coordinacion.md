@@ -30,13 +30,14 @@
 | `escalate-to-human` (IA 5) | Archivado el 2026-12-06 (`archive/2026-12-06-escalate-to-human`). El usuario aprobó el prompt (3.1) y el router (4.1). Spec `client-agent` sincronizada (requisito «El agente deriva a una persona»). |
 | `guardrails-in-flow` (IA 3) | Archivado el 2026-12-06 (`archive/2026-12-06-guardrails-in-flow`). El usuario aprobó el reintento y el prompt. Specs sincronizadas: `input-guardrail`, `output-guardrail` y `client-agent`. |
 | `per-day-business-hours` | Archivado el 2026-12-06. El usuario activó el sábado en «Mi empresa» (09:00–12:30). Specs `tenant-settings` y `chat-conversation` sincronizadas. |
-| `public-workflow` (IA 4 + IA 6) | **Implementado, 4/6.** Faltan la revisión conjunta del prompt del clasificador (2.1) y, tras ella, marcar IA 4 e IA 6 en `plan_m2.md` (4.2). Incluye el arreglo de Presidio («hola» ya no se enmascara). |
+| `conversation-summary` (IA 2) | Archivado el 2026-12-06. El usuario aprobó las instrucciones del resumen. Spec `client-agent` sincronizada. |
+| `public-workflow` (IA 4 + IA 6) | Archivado el 2026-12-06. El usuario aprobó el prompt del clasificador. Nueva spec `public-workflow`; `chat-conversation` sin el requisito provisional. |
 | `client-agent` (IA 1) | Archivado el 2026-12-06 (`archive/2026-12-06-client-agent`). La 7.1 la confirmó el usuario. Specs sincronizadas: nueva `client-agent` y `chat-conversation` actualizada. |
 | `brand-assets-in-web`, `login-glass-style`, `home-glass-cards`, `chat-bubbles-instant-send` | Archivados el 2026-12-06 en `openspec/changes/archive/`. La spec principal de `chat-widget` ya está sincronizada. |
 
 ### Lo que falta del M2 (entrega lunes 2026-12-07; avance en `docs/plan_m2.md` §7)
 
-1. **IA 2. Memoria:** resumen de la conversación (middleware). El checkpointer en Postgres ya está hecho en IA 1.
+1. ~~**IA 2. Memoria:**~~ ✅ resumen de la conversación (middleware). El checkpointer en Postgres ya está hecho en IA 1.
 2. ~~**IA 3. Guardrails y privacidad en el flujo.**~~ ✅ Casos anotados en `openspec/changes/client-agent/tasks.md` (pieza 8):
    - (a) si piden datos de un tercero, el agente muestra los propios sin decir que solo puede ver los suyos;
    - (b) ~~los tests enviaban trazas a LangSmith~~: resuelto con `apps/api/tests/conftest.py`;
@@ -93,3 +94,10 @@
 | 2026-12-06 18:25 | Claude (sesión de aprendizaje de la IA) | Reconstruye `api` tras ajustar la definición de fuera de dominio del clasificador. |
 | 2026-12-06 18:35 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` para la corrida final de `public-workflow`. |
 | 2026-12-06 18:40 | Claude (sesión de aprendizaje de la IA) | `public-workflow` 4/6, esperando la revisión del prompt del clasificador. 368 tests en verde. Deja el turno libre. |
+| 2026-12-06 19:00 | Claude (sesión de aprendizaje de la IA) | El usuario aprobó el prompt del clasificador; IA 4 e IA 6 ✅ en `plan_m2.md`, specs sincronizadas y `public-workflow` archivado. Deja el turno libre. |
+| 2026-12-06 19:20 | Claude (sesión de aprendizaje de la IA) | Propuesta `conversation-summary` (IA 2), sin código. Deja el turno libre. |
+| 2026-12-06 19:40 | Claude (sesión de aprendizaje de la IA) | Ajusta la propuesta `conversation-summary` con la decisión del usuario (conservar los datos de las tools). Sin código. Deja el turno libre. |
+| 2026-12-06 19:45 | Claude (sesión de aprendizaje de la IA) | Toma el turno: aplica `conversation-summary`. |
+| 2026-12-06 20:05 | Claude (sesión de aprendizaje de la IA) | Reinicia `demo-api` y reconstruye `api` para la verificación final de `conversation-summary`. |
+| 2026-12-06 20:10 | Claude (sesión de aprendizaje de la IA) | `conversation-summary` 4/6, esperando la revisión del prompt del resumen. 372 tests en verde. Deja el turno libre. |
+| 2026-12-06 20:20 | Claude (sesión de aprendizaje de la IA) | El usuario aprobó el prompt del resumen; IA 2 y «OpenSpec de la IA archivado» ✅ en `plan_m2.md`, spec sincronizada y `conversation-summary` archivado. Toda la IA del M2 terminada. |

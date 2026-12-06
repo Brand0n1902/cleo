@@ -1,0 +1,31 @@
+name: web
+
+on:
+  pull_request:
+    paths: ["apps/web/**", ".nvmrc", ".github/workflows/web.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/web/**", ".nvmrc", ".github/workflows/web.yml"]
+
+defaults:
+  run:
+    working-directory: apps/web
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.10.1
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm test
+      - run: pnpm build

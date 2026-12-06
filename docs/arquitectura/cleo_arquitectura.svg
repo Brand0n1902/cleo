@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1098" viewBox="0 0 1680 1098" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs>
+<marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+<marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#15803d"/></marker>
+</defs>
+<rect width="1680" height="1098" fill="#ffffff"/>
+<rect x="20" y="92" width="320" height="560" rx="14" fill="none" stroke="#8492a6" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="40" y="128" width="280" height="80" rx="10" fill="#ffffff" stroke="#8492a6" stroke-width="1.5"/>
+<rect x="40" y="238" width="280" height="80" rx="10" fill="#f4f7fb" stroke="#8492a6" stroke-width="1.5"/>
+<rect x="40" y="358" width="280" height="98" rx="10" fill="#f4f7fb" stroke="#8492a6" stroke-width="1.5"/>
+<rect x="40" y="496" width="280" height="98" rx="10" fill="#f4f7fb" stroke="#8492a6" stroke-width="1.5"/>
+<rect x="470" y="128" width="720" height="62" rx="10" fill="#e0f2fe" stroke="#1d4ed8" stroke-width="1.5"/>
+<rect x="470" y="216" width="720" height="80" rx="10" fill="#f4f7fb" stroke="#b45309" stroke-width="1.5"/>
+<rect x="470" y="322" width="720" height="62" rx="10" fill="#e0f2fe" stroke="#1d4ed8" stroke-width="1.5"/>
+<rect x="470" y="418" width="350.0" height="170" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.2"/>
+<rect x="840.0" y="418" width="350.0" height="152" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="2.2"/>
+<rect x="470" y="622" width="350.0" height="116" rx="10" fill="#f4f7fb" stroke="#b45309" stroke-width="1.5"/>
+<rect x="840.0" y="622" width="350.0" height="80" rx="10" fill="#f4f7fb" stroke="#8492a6" stroke-width="1.5"/>
+<rect x="470" y="768" width="720" height="62" rx="10" fill="#e0f2fe" stroke="#1d4ed8" stroke-width="1.5"/>
+<rect x="470" y="856" width="350.0" height="98" rx="10" fill="#ffffff" stroke="#15803d" stroke-width="1.5"/>
+<rect x="840.0" y="856" width="350.0" height="80" rx="10" fill="#ffffff" stroke="#b91c1c" stroke-width="1.5"/>
+<rect x="440" y="92" width="780" height="886" rx="14" fill="none" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="1270" y="128" width="380" height="62" rx="10" fill="#ffffff" stroke="#8492a6" stroke-width="1.5"/>
+<rect x="1270" y="220" width="380" height="134" rx="10" fill="#e0f2fe" stroke="#1d4ed8" stroke-width="1.5"/>
+<rect x="1270" y="418" width="380" height="80" rx="10" fill="#f4f7fb" stroke="#8492a6" stroke-width="1.5"/>
+<rect x="1270" y="538" width="380" height="80" rx="10" fill="#f4f7fb" stroke="#8492a6" stroke-width="1.5"/>
+<rect x="20" y="1012" width="1640" height="62" rx="10" fill="#e0f2fe" stroke="#075985" stroke-width="1.5"/>
+<polyline points="180.0,208 180.0,238" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<polyline points="120,358 120,318" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<text x="128" y="343" font-size="11.5" fill="#475569">token</text>
+<polyline points="830.0,190 830.0,216" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<polyline points="830.0,296 830.0,322" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<polyline points="645.0,384 645.0,418" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<text x="653.0" y="406" font-size="11.5" fill="#475569">con token</text>
+<polyline points="1015.0,384 1015.0,418" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<text x="1023.0" y="406" font-size="11.5" fill="#475569">sin token</text>
+<polyline points="645.0,588 645.0,622" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<polyline points="1015.0,570 1015.0,622" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<polyline points="645.0,738 645.0,768" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<polyline points="1015.0,702 1015.0,768" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<polyline points="320,278.0 470,159.0" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<text x="346" y="252.0" font-size="11.5" fill="#475569">① mensaje</text>
+<text x="346" y="267.0" font-size="11.5" fill="#475569">② token</text>
+<polyline points="470,538 320,545.0" fill="none" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#ap)"/>
+<text x="346" y="567.0" font-size="11.5" fill="#1d4ed8">③ conectores</text>
+<text x="346" y="582.0" font-size="11.5" fill="#1d4ed8">HTTP</text>
+<polyline points="470,799.0 10,799.0 10,288.0 40,288.0" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#am)"/>
+<polyline points="1460.0,190 1460.0,220" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<polyline points="1220,458.0 1270,458.0" fill="none" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#ap)"/>
+<text x="1230" y="450.0" font-size="11.5" fill="#1d4ed8">LLM</text>
+<polyline points="1220,578.0 1270,578.0" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)"/>
+<text x="1226" y="570.0" font-size="11.5" fill="#475569">trazas</text>
+<polyline points="645.0,954 645.0,970 1246,970 1246,287.0 1270,287.0" fill="none" stroke="#15803d" stroke-width="1.6" marker-end="url(#as)"/>
+<polyline points="830.0,978 830.0,1012" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)" marker-start="url(#am)"/>
+<polyline points="1650,287.0 1664,287.0 1664,1012" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#am)" marker-start="url(#am)"/>
+<text x="30" y="42" font-size="24" fill="#0b1220" font-weight="600">Cléo · arquitectura del M2</text>
+<text x="30" y="66" font-size="12" fill="#475569">Asistente de atención al cliente para empresas de cobranza: multiempresa, IA híbrida (workflow + agente) y reglas en código.</text>
+<text x="34" y="114" font-size="13" fill="#8492a6" font-weight="600">Web de la empresa (su dominio)</text>
+<text x="54" y="154" font-size="15" fill="#0b1220" font-weight="600">Deudor</text>
+<text x="54" y="176" font-size="12.5" fill="#475569">sin sesión (PÚBLICO)</text>
+<text x="54" y="194" font-size="12.5" fill="#475569">o con sesión (CLIENTE)</text>
+<text x="54" y="264" font-size="15" fill="#0b1220" font-weight="600">Su página</text>
+<text x="54" y="286" font-size="12.5" fill="#475569">&lt;cleo-chat tenant=&quot;…&quot;&gt;</text>
+<text x="54" y="304" font-size="12.5" fill="#475569">widget con su nombre y su color</text>
+<text x="54" y="384" font-size="15" fill="#0b1220" font-weight="600">Su backend</text>
+<text x="54" y="406" font-size="12.5" fill="#475569">firma el token del cliente</text>
+<text x="54" y="424" font-size="12.5" fill="#475569">(JWT de 15 min) con {tenant,</text>
+<text x="54" y="442" font-size="12.5" fill="#475569">customer_ref}: nunca el documento</text>
+<text x="54" y="522" font-size="15" fill="#0b1220" font-weight="600">Sus APIs (HTTP)</text>
+<text x="54" y="544" font-size="12.5" fill="#475569">deudas · campañas · acuerdos</text>
+<text x="54" y="562" font-size="12.5" fill="#475569">constancia de no adeudo</text>
+<text x="54" y="580" font-size="12.5" fill="#475569">reglas y validaciones propias</text>
+<text x="484" y="154" font-size="15" fill="#0b1220" font-weight="600">⓪ Candado por conversación</text>
+<text x="484" y="176" font-size="12.5" fill="#475569">un mensaje a la vez por thread_id (PostgreSQL)</text>
+<text x="484" y="242" font-size="15" fill="#0b1220" font-weight="600">① Guardrail de entrada + privacidad (código)</text>
+<text x="484" y="264" font-size="12.5" fill="#475569">Presidio + spaCy enmascaran los datos personales ANTES del LLM · valores reales en la bóveda cifrada</text>
+<text x="484" y="282" font-size="12.5" fill="#475569">manipulación del asistente → texto fijo · salud o fallecimiento → derivar a una persona</text>
+<text x="484" y="348" font-size="15" fill="#0b1220" font-weight="600">② Dispatcher (código, sin LLM)</text>
+<text x="484" y="370" font-size="12.5" fill="#475569">¿modo asesor? → el mensaje va a la plataforma · ¿token válido? → CLIENTE · si no → PÚBLICO</text>
+<text x="484" y="444" font-size="15" fill="#0b1220" font-weight="600">③B Agente CLIENTE · create_agent (ReAct)</text>
+<text x="484" y="466" font-size="12.5" fill="#475569">solo las tools de las APIs que la empresa configuró:</text>
+<text x="484" y="484" font-size="12.5" fill="#475569">get_debts · get_campaigns · get_cna_status</text>
+<text x="484" y="502" font-size="12.5" fill="#475569">quote_agreement · escalate_to_human</text>
+<text x="484" y="520" font-size="12.5" fill="#475569">register_agreement → pausa: «sí» explícito</text>
+<text x="484" y="538" font-size="12.5" fill="#475569">identidad del token (ToolRuntime), nunca del chat</text>
+<text x="484" y="556" font-size="12.5" fill="#475569">memoria: checkpointer + resumen en dos partes</text>
+<text x="484" y="574" font-size="12.5" fill="#475569">(conversación del modelo + datos de tools)</text>
+<text x="854.0" y="444" font-size="15" fill="#0b1220" font-weight="600">③A Workflow PÚBLICO (pasos fijos)</text>
+<text x="854.0" y="466" font-size="12.5" fill="#475569">1 llamada al LLM: clasifica en 5 intenciones</text>
+<text x="854.0" y="484" font-size="12.5" fill="#475569">el código responde, nunca el modelo:</text>
+<text x="854.0" y="502" font-size="12.5" fill="#475569">saludo · FAQ de la empresa tal cual</text>
+<text x="854.0" y="520" font-size="12.5" fill="#475569">«inicia sesión» · fuera de dominio</text>
+<text x="854.0" y="538" font-size="12.5" fill="#475569">pide una persona → derivar</text>
+<text x="854.0" y="556" font-size="12.5" fill="#475569">sin memoria entre mensajes</text>
+<text x="484" y="648" font-size="15" fill="#0b1220" font-weight="600">④ Guardrail de salida (código)</text>
+<text x="484" y="670" font-size="12.5" fill="#475569">montos de las tools · campañas vigentes</text>
+<text x="484" y="688" font-size="12.5" fill="#475569">sin datos, amenazas ni promesas</text>
+<text x="484" y="706" font-size="12.5" fill="#475569">sin fuga del prompt · medios de pago</text>
+<text x="484" y="724" font-size="12.5" fill="#475569">falla → 1 reintento → respuesta segura</text>
+<text x="854.0" y="648" font-size="15" fill="#0b1220" font-weight="600">Textos fijos</text>
+<text x="854.0" y="670" font-size="12.5" fill="#475569">los del workflow, la derivación y el fallback:</text>
+<text x="854.0" y="688" font-size="12.5" fill="#475569">los escribe el código, no pasan por ④</text>
+<text x="484" y="794" font-size="15" fill="#0b1220" font-weight="600">⑤ Rehidratación → respuesta al widget</text>
+<text x="484" y="816" font-size="12.5" fill="#475569">las etiquetas ([PERSONA_1]) vuelven a sus valores solo en lo que ve el cliente o el asesor</text>
+<text x="484" y="882" font-size="15" fill="#0b1220" font-weight="600">Derivación a una persona</text>
+<text x="484" y="904" font-size="12.5" fill="#475569">botón, agente, workflow o dato sensible</text>
+<text x="484" y="922" font-size="12.5" fill="#475569">LIVE: asesor disponible y en horario del día</text>
+<text x="484" y="940" font-size="12.5" fill="#475569">CALLBACK: pedido de contacto</text>
+<text x="854.0" y="882" font-size="15" fill="#0b1220" font-weight="600">Fallback</text>
+<text x="854.0" y="904" font-size="12.5" fill="#475569">API de la empresa caída o LLM con error</text>
+<text x="854.0" y="922" font-size="12.5" fill="#475569">→ texto fijo con los canales de la empresa</text>
+<text x="454" y="114" font-size="13" fill="#1d4ed8" font-weight="600">cleo-api · FastAPI + LangChain / LangGraph (sin estado en memoria)</text>
+<text x="30" y="791.0" font-size="11.5" fill="#475569">respuesta al widget (POST + consulta periódica)</text>
+<text x="1284" y="154" font-size="15" fill="#0b1220" font-weight="600">Asesores de la empresa</text>
+<text x="1284" y="176" font-size="12.5" fill="#475569">celular o escritorio</text>
+<text x="1284" y="246" font-size="15" fill="#0b1220" font-weight="600">cleo-platform · Angular PWA</text>
+<text x="1284" y="268" font-size="12.5" fill="#475569">Bandeja: toma atómica, continúa el mismo chat</text>
+<text x="1284" y="286" font-size="12.5" fill="#475569">Mi empresa: horario por día, FAQ, medios de pago</text>
+<text x="1284" y="304" font-size="12.5" fill="#475569">Integraciones (JSON) · Dashboard</text>
+<text x="1284" y="322" font-size="12.5" fill="#475569">Usuarios · Empresas</text>
+<text x="1284" y="340" font-size="12.5" fill="#475569">roles: owner · admin · supervisor · asesor</text>
+<text x="1284" y="444" font-size="15" fill="#0b1220" font-weight="600">OpenAI · gpt-4o-mini</text>
+<text x="1284" y="466" font-size="12.5" fill="#475569">solo recibe texto enmascarado · temperatura 0</text>
+<text x="1284" y="484" font-size="12.5" fill="#475569">clasifica (PÚBLICO), conversa y elige tools (CLIENTE)</text>
+<text x="1284" y="564" font-size="15" fill="#0b1220" font-weight="600">LangSmith (transversal)</text>
+<text x="1284" y="586" font-size="12.5" fill="#475569">una traza por turno, etiquetas por empresa y nivel</text>
+<text x="1284" y="604" font-size="12.5" fill="#475569">bloqueos de los guardrails · sin datos personales</text>
+<text x="1270" y="378" font-size="11.5" fill="#15803d">← caso derivado: llega a la bandeja</text>
+<text x="34" y="1038" font-size="15" fill="#0b1220" font-weight="600">PostgreSQL 17 · multiempresa, auditoría y borrado lógico</text>
+<text x="34" y="1060" font-size="12.5" fill="#475569">empresas y su configuración · usuarios y roles · conversaciones y mensajes (seq) · derivaciones · bóveda cifrada (30 días) · checkpointer de LangGraph · claves de idempotencia</text>
+</svg>

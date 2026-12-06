@@ -1,0 +1,27 @@
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+
+# Sistema
+.DS_Store
+
+# Claude Code: ajustes personales
+.claude/settings.local.json
+
+# Identidad visual: vive fuera del repo
+/identidad/

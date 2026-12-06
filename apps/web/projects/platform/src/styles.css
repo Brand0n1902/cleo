@@ -1,0 +1,7 @@
+@import '../../../styles/tokens.css';
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-text antialiased;
+  }
+}

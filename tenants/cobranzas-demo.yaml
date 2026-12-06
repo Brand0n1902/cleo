@@ -1,0 +1,38 @@
+# Cobranzas Demo: fictitious collection company used to develop, test and present Cléo.
+# Secrets are never written here: the connector section only names environment variables.
+id: cobranzas-demo
+display_name: Cobranzas Demo
+description: Empresa de cobranza de cartera castigada que ayuda a sus clientes a ponerse al día con descuentos y facilidades de pago.
+assistant_name: Cléo
+timezone: America/Lima
+# Main color of the chat widget (hex). Default: Cléo's primary blue.
+chat_color: "#1D4ED8"
+
+support:
+  business_hours:
+    days:
+      - { day: MON, opens: "09:00", closes: "18:30" }
+      - { day: TUE, opens: "09:00", closes: "18:30" }
+      - { day: WED, opens: "09:00", closes: "18:30" }
+      - { day: THU, opens: "09:00", closes: "18:30" }
+      - { day: FRI, opens: "09:00", closes: "18:30" }
+      - { day: SAT, opens: "09:00", closes: "13:00" }
+  phone: "01 555 0199"
+  whatsapp: "900 000 199"
+  email: atencion@cobranzasdemo.example
+  judicial_contact: "01 555 0199, opción 3 (área legal)"
+
+payment_methods:
+  - name: Banco Andino Demo
+    how: "App o agencias, en Pago de servicios > Cobranzas Demo, con tu número de operación"
+  - name: Caja Sol Demo
+    how: "Agencias, con tu número de operación"
+  - name: Billetera Llama Demo
+    how: "App, en Pagar servicios > Cobranzas Demo, con tu número de operación"
+
+faq_file: cobranzas-demo.faq.md
+
+connector:
+  base_url_env: COBRANZAS_DEMO_API_URL
+  api_key_env: COBRANZAS_DEMO_API_KEY
+  timeout_seconds: 5

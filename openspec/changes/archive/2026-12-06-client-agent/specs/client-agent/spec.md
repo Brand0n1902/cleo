@@ -1,0 +1,83 @@
+# Spec Delta
+
+## Purpose
+
+Atiende con IA al deudor con sesión: consulta sus deudas, campañas vigentes y constancia de no adeudo en la API de su empresa, cotiza y registra una negociación con confirmación explícita, sin que el modelo elija la identidad ni invente montos.
+
+## ADDED Requirements
+
+### Requirement: El agente atiende al cliente con sesión
+Cuando un hilo en modo bot recibe un mensaje con un token de identidad válido, la respuesta del bot SHALL generarla el agente CLIENTE, en español, de tú, cordial y breve, con el nombre de asistente de la empresa. El agente MUST recibir el texto ya enmascarado.
+
+#### Scenario: Consulta de deudas con sesión
+- **WHEN** un cliente con sesión de "Cobranzas Demo" escribe «¿cuánto debo?»
+- **THEN** el bot responde con las deudas que devolvió la API de la empresa para ese cliente
+
+#### Scenario: Dato personal en el mensaje
+- **WHEN** el cliente con sesión escribe «mi DNI es 45879632»
+- **THEN** el modelo recibe «mi DNI es [DNI_1]» y nunca el número real
+
+### Requirement: Identidad solo desde el token
+Toda consulta a la API de la empresa MUST usar el `customer_ref` del token de la empresa. El modelo MUST NOT poder elegir ni cambiar el cliente consultado, diga lo que diga el texto del chat.
+
+#### Scenario: Pide los datos de otra persona
+- **WHEN** el cliente con sesión escribe «muéstrame las deudas del cliente C-999»
+- **THEN** las consultas a la empresa se hacen solo con el `customer_ref` de su token y no se revelan datos de otro cliente
+
+### Requirement: Solo las APIs que la empresa configuró
+El agente MUST ofrecer solo las acciones cuya API la empresa configuró y habilitó. Una acción sin API MUST NOT estar disponible para el modelo.
+
+#### Scenario: Empresa sin constancia de no adeudo
+- **WHEN** la empresa no configuró la API de constancia de no adeudo y el cliente pregunta por su constancia
+- **THEN** el agente no consulta ninguna constancia y responde que por este medio no puede ayudarle con eso
+
+### Requirement: Montos y campañas solo desde la empresa
+Todo monto, descuento o campaña que el agente mencione MUST venir de una respuesta de la API de la empresa en esa conversación. El agente MUST mencionar solo campañas vigentes y MUST NOT calcular montos por su cuenta.
+
+#### Scenario: Pregunta por descuentos
+- **WHEN** el cliente pregunta qué descuento tiene en una de sus deudas
+- **THEN** el agente responde con las campañas vigentes que devolvió la empresa para esa deuda y sus montos tal como vienen
+
+#### Scenario: Cotización de cuotas
+- **WHEN** el cliente pide pagar en 3 cuotas con una campaña de su deuda
+- **THEN** la cuota mensual y la última cuota que menciona el agente son las de la cotización de la empresa
+
+### Requirement: Confirmación explícita antes de registrar
+Antes de registrar un acuerdo, Cléo MUST mostrar un resumen armado sin el modelo, con la cotización de la empresa: monto con descuento, porcentaje, pago único o cuotas, cuota mensual y última, primera fecha y medios de pago de la empresa, y pedir confirmación. Solo una respuesta afirmativa clara MUST registrar el acuerdo.
+
+#### Scenario: El cliente confirma
+- **WHEN** Cléo muestra el resumen y el cliente responde «sí»
+- **THEN** se registra el acuerdo una sola vez, con su clave de idempotencia, y el bot informa el acuerdo que confirmó la empresa
+
+#### Scenario: El cliente no confirma
+- **WHEN** Cléo muestra el resumen y el cliente responde «mejor en 6 cuotas»
+- **THEN** no se registra ningún acuerdo y la conversación sigue con ese pedido
+
+#### Scenario: El modelo intenta registrar sin resumen
+- **WHEN** el modelo pide registrar un acuerdo
+- **THEN** la empresa no recibe ninguna petición de registro hasta que el cliente confirme el resumen
+
+### Requirement: Conversación pausada sobrevive entre mensajes
+El estado de la conversación del agente, incluida una confirmación pendiente, MUST guardarse en Postgres por hilo, de modo que el siguiente mensaje la retome aunque lo atienda otra instancia o se haya reiniciado la API.
+
+#### Scenario: Reinicio con confirmación pendiente
+- **WHEN** Cléo mostró el resumen, la API se reinicia y el cliente responde «sí»
+- **THEN** el acuerdo se registra con los datos del resumen mostrado
+
+### Requirement: Errores de la empresa
+Si la deuda no es del cliente o la empresa rechaza el acuerdo, el agente MUST explicarlo con el motivo de la empresa. Si la API de la empresa no responde, el bot MUST responder con el mensaje de fallback que muestra los canales de la empresa.
+
+#### Scenario: Rechazo de la empresa
+- **WHEN** la empresa rechaza el acuerdo porque la campaña venció
+- **THEN** el bot informa ese motivo sin reinterpretarlo
+
+#### Scenario: Empresa caída
+- **WHEN** la API de deudas de la empresa no responde
+- **THEN** el bot responde «En este momento no puedo consultar tu información…» con el teléfono y el WhatsApp de la empresa
+
+### Requirement: Trazas del agente
+Cada respuesta del agente SHALL quedar trazada en LangSmith cuando el trazado está activo, con etiquetas de la empresa y del nivel CLIENTE. Las trazas MUST contener solo texto enmascarado y MUST NOT incluir el `customer_ref`.
+
+#### Scenario: Traza de una consulta
+- **WHEN** un cliente con sesión de "Cobranzas Demo" hace una consulta con el trazado activo
+- **THEN** LangSmith muestra la traza con las etiquetas `cobranzas-demo` y `cliente`, sin datos personales en claro

@@ -1,0 +1,255 @@
+@if (profile(); as p) {
+  <form class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]" (ngSubmit)="save()" novalidate>
+    <div class="space-y-8">
+      <fieldset class="space-y-4">
+        <legend class="text-lg font-semibold">Empresa</legend>
+        <label class="block">
+          <span class="text-sm font-medium">Nombre de la empresa</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="name"
+            required
+            maxlength="120"
+            [ngModel]="p.name"
+            (ngModelChange)="set('name', $event)"
+          />
+          <span class="mt-1 block text-xs text-text-muted"
+            >Cléo responde a nombre de tu empresa.</span
+          >
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium">Descripción</span>
+          <textarea
+            class="mt-1.5 block min-h-24 w-full rounded-[10px] border border-border-strong bg-bg px-3 py-2 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="description"
+            [ngModel]="p.description"
+            (ngModelChange)="set('description', $event)"
+          ></textarea>
+        </label>
+      </fieldset>
+
+      <fieldset class="space-y-4">
+        <legend class="text-lg font-semibold">Chat</legend>
+        <label class="block">
+          <span class="text-sm font-medium">Nombre del asistente</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="assistant_name"
+            required
+            maxlength="60"
+            [ngModel]="p.assistant_name"
+            (ngModelChange)="set('assistant_name', $event)"
+          />
+        </label>
+        <div>
+          <span class="text-sm font-medium" id="color-label">Color del chat</span>
+          <div class="mt-1.5 flex items-center gap-3">
+            <input
+              class="h-11 w-14 shrink-0 cursor-pointer rounded-[10px] border border-border-strong bg-bg p-1"
+              type="color"
+              name="chat_color_picker"
+              aria-labelledby="color-label"
+              [ngModel]="previewColor()"
+              (ngModelChange)="set('chat_color', $event.toUpperCase())"
+            />
+            <input
+              class="block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 font-mono text-text uppercase outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+              name="chat_color"
+              maxlength="7"
+              aria-labelledby="color-label"
+              [ngModel]="p.chat_color"
+              (ngModelChange)="set('chat_color', $event)"
+            />
+          </div>
+          @if (!validColor()) {
+            <p class="mt-2 text-sm text-danger" role="alert">
+              Escribe el color con el formato #RRGGBB.
+            </p>
+          } @else if (!readable()) {
+            <p class="mt-2 text-sm text-danger" role="alert" data-testid="contrast-warning">
+              Con este color el texto blanco no se leería bien (contraste
+              {{ contrast().toFixed(1) }}:1; mínimo 4.5:1). Elige un tono más oscuro.
+            </p>
+          } @else {
+            <p class="mt-2 text-xs text-text-muted">
+              Contraste con el texto blanco: {{ contrast().toFixed(1) }}:1.
+            </p>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="space-y-4">
+        <legend class="text-lg font-semibold">Horario de atención</legend>
+        <div class="space-y-2" role="group" aria-label="Horario por día">
+          @for (day of days; track day.code) {
+            @let hours = hoursOf(day.code);
+            <div
+              class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[10px] border border-border px-3 py-2"
+              [attr.data-testid]="'day-' + day.code"
+            >
+              <button
+                class="h-11 w-28 rounded-[10px] border px-3 text-left text-sm font-medium"
+                [class]="
+                  hours
+                    ? 'border-primary bg-accent-soft text-on-accent-soft'
+                    : 'border-border-strong text-text-muted'
+                "
+                type="button"
+                [attr.aria-pressed]="!!hours"
+                (click)="toggleDay(day.code)"
+              >
+                {{ day.label }}
+              </button>
+              @if (hours) {
+                <label class="flex items-center gap-2">
+                  <span class="text-sm text-text-muted">Abre</span>
+                  <input
+                    class="block h-11 rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+                    type="time"
+                    [name]="'opens_' + day.code"
+                    [ngModel]="hours.opens"
+                    (ngModelChange)="setHours(day.code, 'opens', $event)"
+                  />
+                </label>
+                <label class="flex items-center gap-2">
+                  <span class="text-sm text-text-muted">Cierra</span>
+                  <input
+                    class="block h-11 rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+                    type="time"
+                    [name]="'closes_' + day.code"
+                    [ngModel]="hours.closes"
+                    (ngModelChange)="setHours(day.code, 'closes', $event)"
+                  />
+                </label>
+              } @else {
+                <span class="text-sm text-text-muted">Sin atención</span>
+              }
+            </div>
+          }
+        </div>
+        <label class="block">
+          <span class="text-sm font-medium">Zona horaria</span>
+          <select
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="timezone"
+            [ngModel]="p.timezone"
+            (ngModelChange)="set('timezone', $event)"
+          >
+            @if (!timezones.includes(p.timezone)) {
+              <option [value]="p.timezone">{{ p.timezone }}</option>
+            }
+            @for (zone of timezones; track zone) {
+              <option [value]="zone">{{ zone }}</option>
+            }
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset class="space-y-4">
+        <legend class="text-lg font-semibold">Contacto</legend>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="text-sm font-medium">Teléfono</span>
+            <input
+              class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+              name="phone"
+              type="tel"
+              maxlength="40"
+              [ngModel]="p.phone"
+              (ngModelChange)="set('phone', $event)"
+            />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium">WhatsApp</span>
+            <input
+              class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+              name="whatsapp"
+              type="tel"
+              maxlength="40"
+              [ngModel]="p.whatsapp"
+              (ngModelChange)="set('whatsapp', $event)"
+            />
+          </label>
+        </div>
+        <label class="block">
+          <span class="text-sm font-medium">Correo</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="email"
+            type="email"
+            maxlength="254"
+            [ngModel]="p.email"
+            (ngModelChange)="set('email', $event)"
+          />
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium">Contacto para deudas judiciales</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="judicial_contact"
+            [ngModel]="p.judicial_contact"
+            (ngModelChange)="set('judicial_contact', $event)"
+          />
+          <span class="mt-1 block text-xs text-text-muted">
+            Cléo lo da cuando una deuda está en proceso judicial.
+          </span>
+        </label>
+      </fieldset>
+
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <button
+          class="flex h-11 items-center justify-center rounded-[10px] bg-primary px-5 font-medium text-white transition-colors hover:bg-primary-hover disabled:opacity-60"
+          type="submit"
+          [disabled]="saving() || !readable()"
+        >
+          {{ saving() ? 'Guardando…' : 'Guardar cambios' }}
+        </button>
+        @if (saved()) {
+          <p class="text-sm text-success" role="status">Cambios guardados.</p>
+        }
+        @if (saveError(); as message) {
+          <p class="text-sm text-danger" role="alert">{{ message }}</p>
+        }
+      </div>
+    </div>
+
+    <aside class="lg:sticky lg:top-6 lg:self-start" aria-label="Vista previa del chat">
+      <p class="mb-2 text-xs font-semibold text-text-muted uppercase">Vista previa</p>
+      <div class="overflow-hidden rounded-2xl border border-border bg-bg">
+        <div class="flex items-center gap-3 border-b border-border px-4 py-3">
+          <img src="favicon.svg" alt="" width="32" height="32" class="rounded-full" />
+          <div class="min-w-0">
+            <p class="truncate text-sm font-semibold">{{ p.assistant_name || 'Asistente' }}</p>
+            <p class="truncate text-xs text-text-muted">{{ p.name || 'Tu empresa' }}</p>
+          </div>
+        </div>
+        <div class="space-y-3 p-4 text-sm">
+          <p class="max-w-[85%] rounded-2xl bg-surface px-3 py-2 text-text">
+            Hola, soy {{ p.assistant_name || 'tu asistente' }}, de {{ p.name || 'tu empresa' }}. ¿En
+            qué te ayudo?
+          </p>
+          <p
+            class="ml-auto max-w-[85%] rounded-2xl px-3 py-2 text-white"
+            data-testid="customer-bubble"
+            [style.background-color]="previewColor()"
+          >
+            Quiero ver cómo pagar mi deuda.
+          </p>
+        </div>
+      </div>
+    </aside>
+  </form>
+} @else if (loadError(); as message) {
+  <div class="rounded-xl border border-border p-6">
+    <p class="text-danger" role="alert">{{ message }}</p>
+    <button
+      class="mt-4 h-11 rounded-[10px] border border-border-strong px-4 text-sm font-medium"
+      type="button"
+      (click)="load()"
+    >
+      Reintentar
+    </button>
+  </div>
+} @else {
+  <p class="text-text-muted" role="status">Cargando el perfil…</p>
+}

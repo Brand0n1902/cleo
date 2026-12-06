@@ -1,0 +1,102 @@
+# Cléo: database, API and platform. Defaults match .env.example; a .env file overrides them.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cleo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cleo-dev-password}
+      POSTGRES_DB: ${POSTGRES_DB:-cleo}
+    ports:
+      # Host port configurable: another local Postgres may already use 5432.
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-cleo} -d $${POSTGRES_DB:-cleo}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cleo}:${POSTGRES_PASSWORD:-cleo-dev-password}@db:5432/${POSTGRES_DB:-cleo}
+      TENANT_CONFIG_PATH: /app/tenants/cobranzas-demo.yaml
+      COBRANZAS_DEMO_API_URL: http://demo-api:8100
+      COBRANZAS_DEMO_API_KEY: ${DEMO_API_KEY:-demo-api-key-change-me}
+      COMPANY_API_ALLOW_HTTP: "true"
+      # Development-only default; set VAULT_KEY in .env for anything real.
+      VAULT_KEY: ${VAULT_KEY:-ui-XTDqz9KTbvn_mkWq542XF1ZpTcR-4emOdD6WsKow=}
+      SESSION_SECRET: ${SESSION_SECRET:-dev-session-secret-change-me-0123456789abc}
+      DEMO_USERS_PASSWORD: ${DEMO_USERS_PASSWORD:-cleo-demo-2026}
+      CHAT_ALLOWED_ORIGINS: ${CHAT_ALLOWED_ORIGINS:-http://localhost:8090}
+      IDENTITY_SECRET__COBRANZAS_DEMO: ${IDENTITY_SECRET__COBRANZAS_DEMO:-dev-identity-secret-change-me-0123456789abc}
+      # Agent model and traces: each developer's own keys, only in .env.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LANGSMITH_TRACING: ${LANGSMITH_TRACING:-false}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-cleo}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=4)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # Presidio and the spaCy model load at startup (a few seconds).
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Fictitious collection company: plays the role of an external company API.
+  demo-api:
+    build:
+      context: sandbox/demo-api
+    environment:
+      DEMO_API_KEY: ${DEMO_API_KEY:-demo-api-key-change-me}
+      # Signs the debtor's identity token; Cléo verifies it with the same value.
+      COBRANZAS_DEMO_IDENTITY_SECRET: ${IDENTITY_SECRET__COBRANZAS_DEMO:-dev-identity-secret-change-me-0123456789abc}
+    ports:
+      - "8100:8100"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8100/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Fictitious company website that installs Cléo's widget: http://localhost:8090
+  demo-web:
+    image: nginx:1.28-alpine
+    volumes:
+      - ./sandbox/demo-web:/usr/share/nginx/html:ro
+    ports:
+      - "8090:80"
+
+volumes:
+  db-data:

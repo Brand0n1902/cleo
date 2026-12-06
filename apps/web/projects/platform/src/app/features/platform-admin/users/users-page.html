@@ -1,0 +1,447 @@
+<header class="flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold">Usuarios</h1>
+    <p class="mt-1 text-text-muted">
+      @if (team()) {
+        Las personas del equipo de Cléo. Todas son owners: ven y gestionan todas las empresas.
+      } @else {
+        Quién entra a la plataforma de la empresa y qué puede hacer.
+      }
+    </p>
+  </div>
+  @if (hasScope()) {
+    <button
+      class="flex h-11 items-center gap-2 rounded-[10px] bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+      type="button"
+      (click)="openCreate()"
+    >
+      <cleo-icon name="plus" />
+      {{ team() ? 'Agregar al equipo' : 'Nuevo usuario' }}
+    </button>
+  }
+</header>
+
+@if (auth.isOwner()) {
+  <div
+    class="mt-5 inline-flex rounded-[10px] border border-border p-1"
+    role="group"
+    aria-label="Qué usuarios ver"
+  >
+    <button
+      class="h-9 rounded-lg px-3 text-sm font-medium"
+      type="button"
+      [class]="!team() ? 'bg-accent-soft text-on-accent-soft' : 'text-text-muted hover:text-text'"
+      [attr.aria-pressed]="!team()"
+      (click)="showTeam(false)"
+    >
+      Empresa elegida
+    </button>
+    <button
+      class="h-9 rounded-lg px-3 text-sm font-medium"
+      type="button"
+      [class]="team() ? 'bg-accent-soft text-on-accent-soft' : 'text-text-muted hover:text-text'"
+      [attr.aria-pressed]="team()"
+      (click)="showTeam(true)"
+    >
+      Equipo de Cléo
+    </button>
+  </div>
+  @if (!team()) {
+    <p class="mt-2 text-xs text-text-muted">La empresa se cambia en el selector de arriba.</p>
+  }
+}
+
+<div class="mt-4" aria-live="polite">
+  @if (notice(); as message) {
+    <p class="rounded-[10px] bg-surface px-3 py-2 text-sm text-success" role="status">
+      {{ message }}
+    </p>
+  }
+  @if (actionError(); as message) {
+    <p class="rounded-[10px] bg-surface px-3 py-2 text-sm text-danger" role="alert">
+      {{ message }}
+    </p>
+  }
+</div>
+
+@if (!hasScope()) {
+  <p class="mt-6 rounded-xl border border-border p-6 text-text-muted">
+    Elige una empresa en el selector de arriba para gestionar sus usuarios.
+  </p>
+} @else if (loadError(); as message) {
+  <div class="mt-6 rounded-xl border border-border p-6" role="alert">
+    <p class="text-danger">{{ message }}</p>
+    <button
+      class="mt-3 h-11 rounded-[10px] border border-border-strong px-4 text-sm font-medium hover:bg-surface"
+      type="button"
+      (click)="load()"
+    >
+      Reintentar
+    </button>
+  </div>
+} @else if (users(); as list) {
+  @if (list.length === 0) {
+    <section class="mt-6 rounded-xl border border-border bg-surface p-6 md:p-10">
+      <h2 class="text-lg font-semibold">Esta empresa aún no tiene usuarios</h2>
+      <p class="mt-2 max-w-prose text-text-muted">
+        Crea su primer administrador: podrá entrar, configurar a Cléo y sumar a su equipo.
+      </p>
+      <button
+        class="mt-4 h-11 rounded-[10px] bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+        type="button"
+        (click)="openCreate(['ADMIN'])"
+      >
+        Crear administrador
+      </button>
+    </section>
+  } @else {
+    <label class="relative mt-6 block md:max-w-sm">
+      <span class="sr-only">Buscar usuarios</span>
+      <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-text-muted">
+        <cleo-icon name="search" />
+      </span>
+      <input
+        class="block h-11 w-full rounded-[10px] border border-border-strong bg-bg pr-3 pl-10 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+        type="search"
+        placeholder="Buscar por nombre, correo o documento"
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event)"
+      />
+    </label>
+
+    <ng-template #roleChips let-user>
+      <span class="flex flex-wrap gap-1">
+        @for (role of user.roles; track role) {
+          <span
+            class="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-on-accent-soft"
+            >{{ roleLabel(role) }}</span
+          >
+        }
+      </span>
+    </ng-template>
+
+    <ng-template #actions let-user>
+      @if (confirming() === user.id) {
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <span class="text-sm">¿Desactivar a {{ user.first_name }}? Ya no podrá entrar.</span>
+          <button
+            class="h-11 rounded-[10px] bg-danger px-3 text-sm font-medium text-white"
+            type="button"
+            (click)="deactivate(user)"
+          >
+            Sí, desactivar
+          </button>
+          <button
+            class="h-11 rounded-[10px] px-3 text-sm font-medium text-link hover:bg-surface"
+            type="button"
+            (click)="confirming.set(null)"
+          >
+            Cancelar
+          </button>
+        </div>
+      } @else {
+        <div class="flex flex-wrap justify-end gap-1">
+          <button
+            class="h-11 rounded-[10px] px-3 text-sm font-medium text-link hover:bg-surface"
+            type="button"
+            (click)="openEdit(user)"
+          >
+            Editar
+          </button>
+          <button
+            class="h-11 rounded-[10px] px-3 text-sm font-medium text-link hover:bg-surface"
+            type="button"
+            (click)="openPassword(user)"
+          >
+            Contraseña
+          </button>
+          @if (!isMe(user)) {
+            <button
+              class="h-11 rounded-[10px] px-3 text-sm font-medium text-danger hover:bg-surface"
+              type="button"
+              (click)="askDeactivate(user)"
+            >
+              Desactivar
+            </button>
+          }
+        </div>
+      }
+    </ng-template>
+
+    @if (filtered().length === 0) {
+      <p class="mt-6 text-text-muted">Nadie coincide con «{{ query() }}».</p>
+    } @else {
+      <!-- Desktop: table -->
+      <table class="mt-4 hidden w-full text-left text-sm md:table">
+        <thead class="text-text-muted">
+          <tr class="border-b border-border">
+            <th scope="col" class="py-3 pr-4 font-semibold">Nombre</th>
+            <th scope="col" class="py-3 pr-4 font-semibold">Documento</th>
+            <th scope="col" class="py-3 pr-4 font-semibold">Roles</th>
+            <th scope="col" class="py-3 pr-4 font-semibold">Disponibilidad</th>
+            <th scope="col" class="py-3 pr-4 font-semibold">Último ingreso</th>
+            <th scope="col" class="py-3 text-right font-semibold">
+              <span class="sr-only">Acciones</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of filtered(); track user.id) {
+            <tr class="border-b border-border align-middle">
+              <td class="py-3 pr-4">
+                <p class="font-medium">
+                  {{ user.full_name }}
+                  @if (isMe(user)) {
+                    <span class="text-text-muted">(tú)</span>
+                  }
+                </p>
+                <p class="text-text-muted">{{ user.email }}</p>
+              </td>
+              <td class="py-3 pr-4 tabular-nums">
+                {{ documentName(user.document_type) }} {{ user.document_number }}
+              </td>
+              <td class="py-3 pr-4">
+                <ng-container *ngTemplateOutlet="roleChips; context: { $implicit: user }" />
+              </td>
+              <td class="py-3 pr-4">
+                @if (user.roles.includes('ADVISOR')) {
+                  <span class="flex items-center gap-2">
+                    <span
+                      class="h-2 w-2 rounded-full"
+                      [class]="user.is_available ? 'bg-success' : 'bg-border-strong'"
+                      aria-hidden="true"
+                    ></span>
+                    {{ user.is_available ? 'Disponible' : 'No disponible' }}
+                  </span>
+                } @else {
+                  <span class="text-text-muted">—</span>
+                }
+              </td>
+              <td class="py-3 pr-4 text-text-muted">{{ lastLogin(user) }}</td>
+              <td class="py-3">
+                <ng-container *ngTemplateOutlet="actions; context: { $implicit: user }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <!-- Phone: cards -->
+      <ul class="mt-4 space-y-3 md:hidden">
+        @for (user of filtered(); track user.id) {
+          <li class="rounded-xl border border-border p-4">
+            <p class="font-medium">
+              {{ user.full_name }}
+              @if (isMe(user)) {
+                <span class="text-text-muted">(tú)</span>
+              }
+            </p>
+            <p class="text-sm break-all text-text-muted">{{ user.email }}</p>
+            <div class="mt-2">
+              <ng-container *ngTemplateOutlet="roleChips; context: { $implicit: user }" />
+            </div>
+            <p class="mt-2 text-xs text-text-muted">
+              {{ documentName(user.document_type) }} {{ user.document_number }} · Último ingreso:
+              {{ lastLogin(user) }}
+              @if (user.roles.includes('ADVISOR')) {
+                · {{ user.is_available ? 'Disponible' : 'No disponible' }}
+              }
+            </p>
+            <div class="mt-2 border-t border-border pt-2">
+              <ng-container *ngTemplateOutlet="actions; context: { $implicit: user }" />
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+} @else {
+  <p class="mt-6 text-text-muted">Cargando usuarios…</p>
+}
+
+@if (panel(); as p) {
+  <cleo-side-panel
+    [title]="
+      p.mode === 'create'
+        ? team()
+          ? 'Agregar al equipo de Cléo'
+          : 'Nuevo usuario'
+        : p.mode === 'edit'
+          ? 'Editar a ' + p.user.first_name
+          : 'Contraseña de ' + p.user.first_name
+    "
+    (closed)="closePanel()"
+  >
+    <form class="space-y-4" (ngSubmit)="save()" novalidate>
+      @if (p.mode !== 'password') {
+        @let f = form();
+        <label class="block">
+          <span class="text-sm font-medium">Nombre</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="first_name"
+            required
+            maxlength="80"
+            autocomplete="off"
+            [ngModel]="f.first_name"
+            (ngModelChange)="set('first_name', $event)"
+          />
+        </label>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="text-sm font-medium">Apellido paterno</span>
+            <input
+              class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+              name="paternal_surname"
+              required
+              maxlength="80"
+              autocomplete="off"
+              [ngModel]="f.paternal_surname"
+              (ngModelChange)="set('paternal_surname', $event)"
+            />
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium"
+              >Apellido materno <span class="font-normal text-text-muted">(opcional)</span></span
+            >
+            <input
+              class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+              name="maternal_surname"
+              maxlength="80"
+              autocomplete="off"
+              [ngModel]="f.maternal_surname"
+              (ngModelChange)="set('maternal_surname', $event)"
+            />
+          </label>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <label class="block">
+            <span class="text-sm font-medium">Tipo de documento</span>
+            <select
+              class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+              name="document_type"
+              [ngModel]="f.document_type"
+              (ngModelChange)="set('document_type', $event)"
+            >
+              @for (type of documentTypes(); track type.code) {
+                <option [value]="type.code">{{ type.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="block">
+            <span class="text-sm font-medium">Número de documento</span>
+            <input
+              class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text tabular-nums outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+              name="document_number"
+              required
+              maxlength="20"
+              autocomplete="off"
+              [attr.inputmode]="f.document_type === 'DNI' ? 'numeric' : null"
+              [ngModel]="f.document_number"
+              (ngModelChange)="set('document_number', $event)"
+            />
+          </label>
+        </div>
+        <label class="block">
+          <span class="text-sm font-medium">Correo</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="email"
+            type="email"
+            required
+            maxlength="254"
+            autocomplete="off"
+            [ngModel]="f.email"
+            (ngModelChange)="set('email', $event)"
+          />
+          <span class="mt-1 block text-xs text-text-muted"
+            >Con este correo entra a la plataforma.</span
+          >
+        </label>
+
+        <fieldset>
+          <legend class="text-sm font-medium">Roles</legend>
+          @if (team()) {
+            <p class="mt-1.5 text-sm text-text-muted">
+              Owner: ve y gestiona todas las empresas. Es el único rol del equipo de Cléo.
+            </p>
+          } @else {
+            @if (editingSelf()) {
+              <p class="mt-1 text-xs text-text-muted">No puedes cambiar tus propios roles.</p>
+            }
+            <div class="mt-2 space-y-2">
+              @for (role of companyRoles; track role.code) {
+                <button
+                  class="flex min-h-11 w-full items-center justify-between gap-3 rounded-[10px] border px-3 py-2 text-left disabled:opacity-60"
+                  type="button"
+                  [class]="
+                    f.roles.includes(role.code)
+                      ? 'border-primary bg-accent-soft text-on-accent-soft'
+                      : 'border-border-strong'
+                  "
+                  [attr.aria-pressed]="f.roles.includes(role.code)"
+                  [disabled]="editingSelf()"
+                  (click)="toggleRole(role.code)"
+                >
+                  <span>
+                    <span class="block text-sm font-semibold">{{ roleLabels[role.code] }}</span>
+                    <span class="block text-xs">{{ role.hint }}</span>
+                  </span>
+                  <span class="text-xs font-semibold">{{
+                    f.roles.includes(role.code) ? 'Asignado' : 'Asignar'
+                  }}</span>
+                </button>
+              }
+            </div>
+          }
+        </fieldset>
+      }
+
+      @if (p.mode !== 'edit') {
+        <label class="block">
+          <span class="text-sm font-medium">{{
+            p.mode === 'create' ? 'Contraseña inicial' : 'Contraseña nueva'
+          }}</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="password"
+            type="text"
+            required
+            autocomplete="new-password"
+            [attr.minlength]="minPassword"
+            [ngModel]="password()"
+            (ngModelChange)="password.set($event)"
+          />
+          <span class="mt-1 block text-xs text-text-muted">
+            Al menos {{ minPassword }} caracteres. Compártela con la persona por un canal seguro.
+          </span>
+        </label>
+      }
+
+      @if (panelError(); as message) {
+        <p class="rounded-[10px] bg-surface px-3 py-2 text-sm text-danger" role="alert">
+          {{ message }}
+        </p>
+      }
+
+      <div class="flex gap-2 pt-2">
+        <button
+          class="h-11 rounded-[10px] bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60"
+          type="submit"
+          [disabled]="
+            saving() || (p.mode === 'password' ? password().length < minPassword : !formValid())
+          "
+        >
+          {{ saving() ? 'Guardando…' : p.mode === 'create' ? 'Crear usuario' : 'Guardar' }}
+        </button>
+        <button
+          class="h-11 rounded-[10px] border border-border-strong px-4 text-sm font-medium hover:bg-surface"
+          type="button"
+          (click)="closePanel()"
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+  </cleo-side-panel>
+}

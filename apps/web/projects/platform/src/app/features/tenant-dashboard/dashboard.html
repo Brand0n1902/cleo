@@ -1,0 +1,152 @@
+<header class="flex flex-wrap items-end justify-between gap-2">
+  <div>
+    <h1 class="text-2xl font-semibold">Dashboard</h1>
+    <p class="mt-1 text-text-muted">
+      Cuánto conversa Cléo con tus clientes y cuánto necesita a una persona.
+    </p>
+  </div>
+  @if (data(); as d) {
+    <p class="text-xs text-text-muted">Meses en la zona horaria {{ d.timezone }}</p>
+  }
+</header>
+
+@if (!hasTenant()) {
+  <p class="mt-8 rounded-xl border border-border p-6 text-text-muted">
+    Elige una empresa en el selector de arriba para ver sus métricas.
+  </p>
+} @else if (error(); as message) {
+  <div class="mt-8 rounded-xl border border-border p-6" role="alert">
+    <p class="text-danger">{{ message }}</p>
+    <button
+      class="mt-3 h-11 rounded-[10px] border border-border-strong px-4 text-sm font-medium hover:bg-surface"
+      type="button"
+      (click)="load()"
+    >
+      Reintentar
+    </button>
+  </div>
+} @else if (!data()) {
+  <p class="mt-8 text-text-muted" aria-live="polite">Cargando métricas…</p>
+} @else if (isEmpty()) {
+  <section class="mt-8 rounded-xl border border-border bg-surface p-6 md:p-10">
+    <h2 class="text-lg font-semibold">Aún no hay conversaciones</h2>
+    <p class="mt-2 max-w-prose text-text-muted">
+      Cuando tus clientes conversen con Cléo, verás aquí cuántas conversaciones hubo cada mes,
+      cuántas pasaron a un asesor y cuántas resolvió Cléo sin ayuda.
+    </p>
+  </section>
+} @else {
+  <section class="mt-6" aria-labelledby="kpi-title">
+    <h2 id="kpi-title" class="text-sm font-semibold text-text-muted">
+      Este mes ({{ currentMonth() }})
+    </h2>
+    <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      @for (kpi of kpis(); track kpi.label) {
+        <article class="rounded-xl border border-border p-4">
+          <h3 class="text-sm text-text-muted">{{ kpi.label }}</h3>
+          <p class="mt-1 text-[28px] leading-9 font-semibold tabular-nums">{{ kpi.value }}</p>
+          <p class="mt-1 text-xs text-text-muted tabular-nums">
+            {{ kpi.change ?? 'Sin mes anterior para comparar' }}
+          </p>
+        </article>
+      }
+    </div>
+  </section>
+
+  <section class="mt-8 rounded-xl border border-border p-4 md:p-6" aria-labelledby="chart-title">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="chart-title" class="text-lg font-semibold">Conversaciones por mes</h2>
+      <ul class="flex flex-wrap gap-4 text-sm text-text-muted">
+        <li class="flex items-center gap-2">
+          <span class="h-3 w-3 rounded-sm bg-primary" aria-hidden="true"></span>Resueltas por Cléo
+        </li>
+        <li class="flex items-center gap-2">
+          <span class="h-3 w-3 rounded-sm bg-accent" aria-hidden="true"></span>Derivadas a un asesor
+        </li>
+      </ul>
+    </div>
+
+    <div
+      class="mt-6 flex h-56 items-end gap-2 border-b border-border md:gap-6"
+      role="img"
+      [attr.aria-label]="'Conversaciones por mes. ' + chartSummary()"
+    >
+      @for (m of months(); track m.month) {
+        <div
+          class="relative flex h-full flex-1 flex-col items-center justify-end"
+          (mouseenter)="hovered.set(m.month)"
+          (mouseleave)="hovered.set(null)"
+        >
+          @if (hovered() === m.month) {
+            <div
+              class="absolute bottom-full z-10 mb-1 w-max rounded-[10px] border border-border bg-bg px-3 py-2 text-xs shadow-[0_8px_24px_rgb(11_18_32/0.08)]"
+              aria-hidden="true"
+            >
+              <p class="font-semibold capitalize">{{ monthName(m.month) }}</p>
+              <p>{{ m.resolved_by_cleo }} resueltas por Cléo</p>
+              <p>{{ m.escalated }} derivadas a un asesor</p>
+            </div>
+          }
+          <span class="mb-1 text-xs text-text-muted tabular-nums">{{ m.conversations }}</span>
+          <div
+            class="flex w-full max-w-12 flex-col justify-end"
+            [style.height]="height(m.conversations)"
+          >
+            @if (m.escalated) {
+              <div
+                class="w-full rounded-t-[4px] bg-accent"
+                [class.mb-[2px]]="m.resolved_by_cleo > 0"
+                [style.flex-grow]="m.escalated"
+              ></div>
+            }
+            @if (m.resolved_by_cleo) {
+              <div
+                class="w-full bg-primary"
+                [class.rounded-t-[4px]]="!m.escalated"
+                [style.flex-grow]="m.resolved_by_cleo"
+              ></div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+    <div class="mt-2 flex gap-2 md:gap-6" aria-hidden="true">
+      @for (m of months(); track m.month) {
+        <span class="flex-1 text-center text-xs text-text-muted capitalize">{{
+          shortMonth(m.month)
+        }}</span>
+      }
+    </div>
+
+    <details class="mt-6">
+      <summary class="cursor-pointer text-sm font-medium text-link">Ver datos en tabla</summary>
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full text-left text-sm tabular-nums">
+          <caption class="sr-only">
+            Conversaciones por mes
+          </caption>
+          <thead class="text-text-muted">
+            <tr class="border-b border-border">
+              <th scope="col" class="py-2 pr-4 font-semibold">Mes</th>
+              <th scope="col" class="py-2 pr-4 text-right font-semibold">Conversaciones</th>
+              <th scope="col" class="py-2 pr-4 text-right font-semibold">Derivadas</th>
+              <th scope="col" class="py-2 text-right font-semibold">Resueltas por Cléo</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of months(); track m.month) {
+              <tr class="border-b border-border">
+                <th scope="row" class="py-2 pr-4 font-normal capitalize">
+                  {{ monthName(m.month) }} {{ m.month.slice(0, 4) }}
+                </th>
+                <td class="py-2 pr-4 text-right">{{ m.conversations }}</td>
+                <td class="py-2 pr-4 text-right">{{ m.escalated }}</td>
+                <td class="py-2 text-right">{{ m.resolved_by_cleo }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+}

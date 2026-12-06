@@ -1,0 +1,315 @@
+<header class="flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold">Empresas</h1>
+    <p class="mt-1 text-text-muted">Las empresas que usan Cléo. Solo el equipo de Cléo las ve.</p>
+  </div>
+  <button
+    class="flex h-11 items-center gap-2 rounded-[10px] bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+    type="button"
+    (click)="openCreate()"
+  >
+    <cleo-icon name="plus" />
+    Nueva empresa
+  </button>
+</header>
+
+<div class="mt-4" aria-live="polite">
+  @if (created(); as company) {
+    <div
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary p-4"
+      role="status"
+    >
+      <div>
+        <p class="font-medium text-success">{{ company.name }} quedó creada.</p>
+        <p class="text-sm text-text-muted">
+          Ahora crea su primer administrador para que la empresa pueda entrar y configurar a
+          {{ company.assistant_name }}.
+        </p>
+      </div>
+      <button
+        class="h-11 rounded-[10px] bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+        type="button"
+        (click)="goToUsers(company, true)"
+      >
+        Crear administrador
+      </button>
+    </div>
+  }
+  @if (notice(); as message) {
+    <p class="rounded-[10px] bg-surface px-3 py-2 text-sm text-success" role="status">
+      {{ message }}
+    </p>
+  }
+  @if (actionError(); as message) {
+    <p class="rounded-[10px] bg-surface px-3 py-2 text-sm text-danger" role="alert">
+      {{ message }}
+    </p>
+  }
+</div>
+
+@if (loadError(); as message) {
+  <div class="mt-6 rounded-xl border border-border p-6" role="alert">
+    <p class="text-danger">{{ message }}</p>
+    <button
+      class="mt-3 h-11 rounded-[10px] border border-border-strong px-4 text-sm font-medium hover:bg-surface"
+      type="button"
+      (click)="load()"
+    >
+      Reintentar
+    </button>
+  </div>
+} @else if (companies(); as list) {
+  @if (list.length === 0) {
+    <section class="mt-6 rounded-xl border border-border bg-surface p-6 md:p-10">
+      <h2 class="text-lg font-semibold">Aún no hay empresas</h2>
+      <p class="mt-2 max-w-prose text-text-muted">
+        Crea la primera empresa y luego su administrador: con eso ya puede entrar y configurar a
+        Cléo.
+      </p>
+    </section>
+  } @else {
+    <label class="relative mt-6 block md:max-w-sm">
+      <span class="sr-only">Buscar empresas</span>
+      <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-text-muted">
+        <cleo-icon name="search" />
+      </span>
+      <input
+        class="block h-11 w-full rounded-[10px] border border-border-strong bg-bg pr-3 pl-10 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+        type="search"
+        placeholder="Buscar por nombre o dirección"
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event)"
+      />
+    </label>
+
+    <ng-template #users let-company>
+      @if (company.user_count === 0) {
+        <button
+          class="h-11 rounded-[10px] px-3 text-sm font-medium text-link hover:bg-surface"
+          type="button"
+          (click)="goToUsers(company, true)"
+        >
+          Sin usuarios · Crear administrador
+        </button>
+      } @else {
+        <button
+          class="h-11 rounded-[10px] px-3 text-sm font-medium text-link hover:bg-surface"
+          type="button"
+          (click)="goToUsers(company)"
+        >
+          {{ company.user_count }} {{ company.user_count === 1 ? 'usuario' : 'usuarios' }}
+        </button>
+      }
+    </ng-template>
+
+    <ng-template #actions let-company>
+      @if (confirming() === company.id) {
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <span class="text-sm"
+            >¿Desactivar {{ company.name }}? Sus usuarios ya no podrán entrar.</span
+          >
+          <button
+            class="h-11 rounded-[10px] bg-danger px-3 text-sm font-medium text-white"
+            type="button"
+            (click)="deactivate(company)"
+          >
+            Sí, desactivar
+          </button>
+          <button
+            class="h-11 rounded-[10px] px-3 text-sm font-medium text-link hover:bg-surface"
+            type="button"
+            (click)="confirming.set(null)"
+          >
+            Cancelar
+          </button>
+        </div>
+      } @else {
+        <div class="flex flex-wrap justify-end gap-1">
+          <button
+            class="h-11 rounded-[10px] px-3 text-sm font-medium text-link hover:bg-surface"
+            type="button"
+            (click)="openEdit(company)"
+          >
+            Editar
+          </button>
+          <button
+            class="h-11 rounded-[10px] px-3 text-sm font-medium text-danger hover:bg-surface"
+            type="button"
+            (click)="askDeactivate(company)"
+          >
+            Desactivar
+          </button>
+        </div>
+      }
+    </ng-template>
+
+    @if (filtered().length === 0) {
+      <p class="mt-6 text-text-muted">Ninguna empresa coincide con «{{ query() }}».</p>
+    } @else {
+      <table class="mt-4 hidden w-full text-left text-sm md:table">
+        <thead class="text-text-muted">
+          <tr class="border-b border-border">
+            <th scope="col" class="py-3 pr-4 font-semibold">Empresa</th>
+            <th scope="col" class="py-3 pr-4 font-semibold">Asistente</th>
+            <th scope="col" class="py-3 pr-4 font-semibold">Zona horaria</th>
+            <th scope="col" class="py-3 pr-4 font-semibold">Usuarios</th>
+            <th scope="col" class="py-3 text-right font-semibold">
+              <span class="sr-only">Acciones</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (company of filtered(); track company.id) {
+            <tr class="border-b border-border align-middle">
+              <td class="py-3 pr-4">
+                <p class="font-medium">{{ company.name }}</p>
+                <p class="text-text-muted">{{ company.slug }}</p>
+              </td>
+              <td class="py-3 pr-4">{{ company.assistant_name }}</td>
+              <td class="py-3 pr-4 text-text-muted">{{ company.timezone }}</td>
+              <td class="py-3 pr-4">
+                <ng-container *ngTemplateOutlet="users; context: { $implicit: company }" />
+              </td>
+              <td class="py-3">
+                <ng-container *ngTemplateOutlet="actions; context: { $implicit: company }" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <ul class="mt-4 space-y-3 md:hidden">
+        @for (company of filtered(); track company.id) {
+          <li class="rounded-xl border border-border p-4">
+            <p class="font-medium">{{ company.name }}</p>
+            <p class="text-sm text-text-muted">
+              {{ company.slug }} · {{ company.assistant_name }} · {{ company.timezone }}
+            </p>
+            <div class="mt-1 -ml-3">
+              <ng-container *ngTemplateOutlet="users; context: { $implicit: company }" />
+            </div>
+            <div class="mt-2 border-t border-border pt-2">
+              <ng-container *ngTemplateOutlet="actions; context: { $implicit: company }" />
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
+} @else {
+  <p class="mt-6 text-text-muted">Cargando empresas…</p>
+}
+
+@if (panel(); as p) {
+  <cleo-side-panel
+    [title]="p.mode === 'create' ? 'Nueva empresa' : 'Editar ' + p.company.name"
+    (closed)="closePanel()"
+  >
+    @let f = form();
+    <form class="space-y-4" (ngSubmit)="save()" novalidate>
+      <label class="block">
+        <span class="text-sm font-medium">Nombre</span>
+        <input
+          class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+          name="name"
+          required
+          maxlength="120"
+          autocomplete="off"
+          [ngModel]="f.name"
+          (ngModelChange)="setName($event)"
+        />
+      </label>
+      <label class="block">
+        <span class="text-sm font-medium">Dirección</span>
+        <input
+          class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+          name="slug"
+          required
+          maxlength="64"
+          autocomplete="off"
+          spellcheck="false"
+          [ngModel]="f.slug"
+          (ngModelChange)="setSlug($event)"
+        />
+        <span class="mt-1 block text-xs text-text-muted">
+          Identifica a la empresa en el widget. Solo minúsculas, números y guiones.
+          @if (p.mode === 'edit') {
+            Si la cambias, la empresa debe actualizar el widget en su web.
+          }
+        </span>
+      </label>
+      <label class="block">
+        <span class="text-sm font-medium"
+          >Descripción <span class="font-normal text-text-muted">(opcional)</span></span
+        >
+        <textarea
+          class="mt-1.5 block min-h-20 w-full rounded-[10px] border border-border-strong bg-bg px-3 py-2 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+          name="description"
+          [ngModel]="f.description"
+          (ngModelChange)="set('description', $event)"
+        ></textarea>
+      </label>
+
+      @if (p.mode === 'create') {
+        <label class="block">
+          <span class="text-sm font-medium">Nombre del asistente</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="assistant_name"
+            maxlength="60"
+            autocomplete="off"
+            [ngModel]="f.assistant_name"
+            (ngModelChange)="set('assistant_name', $event)"
+          />
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium">Zona horaria</span>
+          <input
+            class="mt-1.5 block h-11 w-full rounded-[10px] border border-border-strong bg-bg px-3 text-text outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
+            name="timezone"
+            list="cleo-timezones"
+            autocomplete="off"
+            [ngModel]="f.timezone"
+            (ngModelChange)="set('timezone', $event)"
+          />
+          <datalist id="cleo-timezones">
+            @for (zone of timezones; track zone) {
+              <option [value]="zone"></option>
+            }
+          </datalist>
+        </label>
+        <p class="text-xs text-text-muted">
+          Empieza con horario de lunes a viernes de 09:00 a 18:00. La empresa ajusta el horario, los
+          contactos y la FAQ en «Mi empresa».
+        </p>
+      } @else {
+        <p class="text-xs text-text-muted">
+          El asistente, el horario y los contactos se cambian en «Mi empresa».
+        </p>
+      }
+
+      @if (panelError(); as message) {
+        <p class="rounded-[10px] bg-surface px-3 py-2 text-sm text-danger" role="alert">
+          {{ message }}
+        </p>
+      }
+
+      <div class="flex gap-2 pt-2">
+        <button
+          class="h-11 rounded-[10px] bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-60"
+          type="submit"
+          [disabled]="saving() || !formValid()"
+        >
+          {{ saving() ? 'Guardando…' : p.mode === 'create' ? 'Crear empresa' : 'Guardar' }}
+        </button>
+        <button
+          class="h-11 rounded-[10px] border border-border-strong px-4 text-sm font-medium hover:bg-surface"
+          type="button"
+          (click)="closePanel()"
+        >
+          Cancelar
+        </button>
+      </div>
+    </form>
+  </cleo-side-panel>
+}

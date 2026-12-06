@@ -1,0 +1,184 @@
+/* Cobranzas Demo: a fictitious company brand, deliberately different from Cléo's. */
+:root {
+  --brand: #0f766e;
+  --brand-dark: #115e59;
+  --ink: #1c1917;
+  --muted: #57534e;
+  --paper: #fafaf9;
+  --line: #e7e5e4;
+  --danger: #b91c1c;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.topbar {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+
+.topbar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  gap: 16px;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 22px;
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.brand span {
+  color: var(--ink);
+  margin-left: 2px;
+}
+
+.session {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.hero {
+  background: var(--brand);
+  color: #fff;
+  padding: 48px 0;
+}
+
+.hero__inner {
+  display: grid;
+  gap: 32px;
+  align-items: start;
+}
+
+@media (min-width: 840px) {
+  .hero__inner {
+    grid-template-columns: 1.2fr 1fr;
+  }
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.85;
+}
+
+h1 {
+  font-size: 40px;
+  line-height: 1.15;
+  margin: 8px 0 16px;
+}
+
+.lead {
+  font-size: 19px;
+  opacity: 0.95;
+}
+
+.card {
+  background: #fff;
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 24px;
+  display: grid;
+  gap: 12px;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+label {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+select {
+  font: inherit;
+  font-size: 16px;
+  padding: 10px;
+  border: 1px solid #a8a29e;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.button {
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--brand);
+  color: #fff;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--brand-dark);
+}
+
+.button--secondary {
+  background: transparent;
+  color: var(--brand);
+  border: 2px solid var(--brand);
+}
+
+.button--secondary:hover {
+  background: #f0fdfa;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 15px;
+}
+
+.steps,
+.contact {
+  padding-top: 40px;
+}
+
+.steps ol,
+.contact ul {
+  padding-left: 22px;
+}
+
+.footer {
+  margin-top: 48px;
+  padding: 24px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--muted);
+}

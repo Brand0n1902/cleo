@@ -1,0 +1,46 @@
+name: api
+
+on:
+  pull_request:
+    paths: ["apps/api/**", "tenants/**", ".github/workflows/api.yml"]
+  push:
+    branches: [main]
+    paths: ["apps/api/**", "tenants/**", ".github/workflows/api.yml"]
+
+defaults:
+  run:
+    working-directory: apps/api
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: cleo
+          POSTGRES_PASSWORD: cleo-ci-password
+          POSTGRES_DB: cleo
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cleo -d cleo"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://cleo:cleo-ci-password@localhost:5432/cleo
+      TEST_DATABASE_URL: postgresql+psycopg://cleo:cleo-ci-password@localhost:5432/cleo
+      SESSION_SECRET: ci-session-secret-0123456789abcdef0123  # gitleaks:allow (CI-only value)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.0"
+      - run: uv sync --frozen
+      - name: Generate a throwaway vault key for this run
+        run: echo "VAULT_KEY=$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" >> "$GITHUB_ENV"
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - run: uv run alembic upgrade head
+      - run: uv run pytest

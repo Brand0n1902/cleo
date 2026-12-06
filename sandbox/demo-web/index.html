@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cobranzas Demo · Ponte al día</title>
+    <meta
+      name="description"
+      content="Sitio ficticio de una empresa de cobranza, para probar el widget de Cléo."
+    />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="wrap topbar__inner">
+        <a class="brand" href="/">Cobranzas<span>Demo</span></a>
+        <div class="session" id="session"></div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="wrap hero__inner">
+          <div>
+            <p class="eyebrow">Sitio de demostración · datos ficticios</p>
+            <h1>Ponte al día con tu deuda, sin filas ni llamadas.</h1>
+            <p class="lead">
+              Consulta tus deudas, revisa las campañas de descuento vigentes y registra tu acuerdo
+              de pago cuando quieras. Si tienes dudas, escríbenos en el chat.
+            </p>
+          </div>
+
+          <form class="card login" id="login-form">
+            <h2>Ingresa a tu cuenta</h2>
+            <p class="hint">
+              Login simulado: elige un cliente de prueba. La web pide a su backend un token de
+              identidad y el chat lo usa para atenderte con tus datos.
+            </p>
+            <label for="customer">Cliente de prueba</label>
+            <select id="customer" required>
+              <option value="3f2a6c1e-0001-4a8b-9c10-000000000001">
+                Cliente 1 · deuda en soles con dos campañas
+              </option>
+              <option value="3f2a6c1e-0002-4a8b-9c10-000000000002">
+                Cliente 2 · dos deudas (una en dólares)
+              </option>
+              <option value="3f2a6c1e-0003-4a8b-9c10-000000000003">
+                Cliente 3 · deuda en proceso judicial
+              </option>
+              <option value="3f2a6c1e-0004-4a8b-9c10-000000000004">
+                Cliente 4 · deuda pagada, constancia pendiente
+              </option>
+              <option value="3f2a6c1e-0005-4a8b-9c10-000000000005">
+                Cliente 5 · se negocia con un asesor
+              </option>
+              <option value="3f2a6c1e-0006-4a8b-9c10-000000000006">
+                Cliente 6 · campaña vencida
+              </option>
+            </select>
+            <button type="submit" class="button">Iniciar sesión</button>
+            <p class="error" id="login-error" role="alert" hidden></p>
+          </form>
+
+          <div class="card welcome" id="welcome" hidden>
+            <h2 id="welcome-title">Hola</h2>
+            <p>
+              Ya iniciaste sesión. Abre el chat (abajo a la derecha) y pregunta por tus deudas, las
+              campañas vigentes o tu constancia de no adeudo.
+            </p>
+            <button type="button" class="button button--secondary" id="logout">
+              Cerrar sesión
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap steps">
+        <h2>Cómo funciona</h2>
+        <ol>
+          <li><strong>Regístrate</strong> con tu documento y tu correo.</li>
+          <li><strong>Revisa</strong> tus deudas y las campañas de descuento vigentes.</li>
+          <li><strong>Elige</strong> pago único o en cuotas y registra tu acuerdo.</li>
+          <li><strong>Paga</strong> en bancos, agentes o por transferencia.</li>
+        </ol>
+      </section>
+
+      <section class="wrap contact">
+        <h2>Otros canales de atención</h2>
+        <ul>
+          <li>Teléfono: 01 555 0199 (lunes a viernes, de 9:00 a 18:00)</li>
+          <li>WhatsApp: 900 000 199</li>
+          <li>Correo: atencion@cobranzasdemo.example</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        Cobranzas Demo es una empresa ficticia para desarrollar y presentar Cléo. Ningún dato de
+        este sitio es real.
+      </div>
+    </footer>
+
+    <script src="site.js"></script>
+  </body>
+</html>
